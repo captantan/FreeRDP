@@ -94,7 +94,7 @@ final class StatsPanel
 	private final SessionActivity activity;
 	private final FrameLayout container;
 	private final View scrollView;
-	private final float density;
+	private float density; // package 6.2: again at a rebuild (another display's density)
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable tick = this::tick;
 	private final ViewTreeObserver.OnGlobalLayoutListener placer = this::place;
@@ -197,6 +197,7 @@ final class StatsPanel
 	/** Light or dark changed: the card takes the theme again. */
 	void rebuild()
 	{
+		density = activity.getResources().getDisplayMetrics().density;
 		if (!open)
 			return;
 		container.removeView(card);

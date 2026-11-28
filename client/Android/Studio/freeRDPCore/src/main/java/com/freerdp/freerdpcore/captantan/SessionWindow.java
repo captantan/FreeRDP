@@ -141,7 +141,7 @@ public final class SessionWindow
 	/** System-key capture while the window has focus (package 5.2). */
 	private final KeyCaptureController keyCapture;
 	/** The session tabs in a desktop window's caption bar (package 6.1b). */
-	private final SessionTabStrip tabStrip;
+	private SessionTabStrip tabStrip; // package 6.2: a new one for another display's density
 	/** The connection statistics panel (package 7.1). */
 	private final StatsPanel stats;
 	/**
@@ -155,6 +155,9 @@ public final class SessionWindow
 	private boolean ownWindow;
 	/** The configuration's night bits the views were built with. */
 	private int night;
+	/** Package 6.2: the density and font scale the views were built with. */
+	private int densityDpi;
+	private float fontScale;
 
 	/** The window's trackpad mode (package 4.3). */
 	public TrackpadInput getTrackpad()
@@ -216,6 +219,8 @@ public final class SessionWindow
 		bar.watchKeyCapture(keyCapture);
 		this.night = activity.getResources().getConfiguration().uiMode &
 		             Configuration.UI_MODE_NIGHT_MASK;
+		this.densityDpi = activity.getResources().getConfiguration().densityDpi;
+		this.fontScale = activity.getResources().getConfiguration().fontScale;
 
 		final Intent shown = (savedInstanceState != null)
 		                         ? savedInstanceState.getParcelable(STATE_SHOWN)
@@ -994,6 +999,14 @@ public final class SessionWindow
 	public void onConfigurationChanged(Configuration newConfig)
 	{
 		resizer.onConfigurationChanged(newConfig);
+		if (!destroyed && (newConfig.densityDpi != densityDpi || newConfig.fontScale != fontScale))
+		{
+			final String what = densityDpi + " -> " + newConfig.densityDpi + " dpi, font scale " +
+			                    fontScale + " -> " + newConfig.fontScale;
+			densityDpi = newConfig.densityDpi;
+			fontScale = newConfig.fontScale;
+			onDensityChanged(what);
+		}
 		tabStrip.onConfigurationChanged();
 		final int nightNow = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		if (nightNow != night && !destroyed)
@@ -1001,6 +1014,32 @@ public final class SessionWindow
 			night = nightNow;
 			onUiModeChanged();
 		}
+	}
+
+	/**
+	 * Package 6.2: the window moved to a display of another density (or the font scale changed,
+	 * which a move between displays also does). The window is not recreated (configChanges), so the
+	 * views that took their sizes in pixels when they were built would keep the old display's
+	 * sizes: they are built again. The tab strip is made anew; the session bar, the key bar, the
+	 * touch pointer and the statistics panel are inflated again; the touchpad's distances follow.
+	 */
+	private void onDensityChanged(String what)
+	{
+		final int at = tabStrip.discard();
+		tabStrip = new SessionTabStrip(this, at);
+		final View keyboard = activity.findViewById(R.id.extended_keyboard);
+		if (keyboard instanceof ExtendedKeyboardView)
+			((ExtendedKeyboardView)keyboard).rebuild(); // captantan fork method
+		touchPointerView.rebuild();                    // captantan fork method
+		bar.rebuild();
+		tabStrip.barButtonsChanged(); // the bar was inflated again
+		stats.rebuild();
+		trackpad.densityChanged();
+		if (host != null && bound)
+			host.replayPointer(activity);
+		Log.i(TAG, "density changed in " + name + " (" + what + ", " + Displays.of(activity) +
+		               "): tab strip made anew; session bar, key bar, touch pointer, statistics " +
+		               "and touchpad sizes rebuilt");
 	}
 
 	/**

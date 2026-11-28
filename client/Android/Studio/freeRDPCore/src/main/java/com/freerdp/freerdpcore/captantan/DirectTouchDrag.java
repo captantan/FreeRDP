@@ -55,8 +55,8 @@ final class DirectTouchDrag
 	private final TrackpadInput trackpad;
 	private final View view;
 	private final View scrollView;
-	private final float density;
-	private final int slop;
+	private float density;
+	private int slop;
 
 	private TouchMode.Drag setting = TouchMode.Drag.DEFAULT;
 	private State state = State.IDLE;
@@ -73,6 +73,13 @@ final class DirectTouchDrag
 		this.trackpad = trackpad;
 		this.view = view;
 		this.scrollView = scrollView;
+		this.density = density;
+		this.slop = slop;
+	}
+
+	/** Package 6.2: the window moved to a display of another density. */
+	void setDensity(float density, int slop)
+	{
 		this.density = density;
 		this.slop = slop;
 	}

@@ -137,7 +137,7 @@ public final class SessionBar
 	private final Runnable hideOnTimeout = () -> hide("timeout " + (HIDE_AFTER_MS / 1000) + " s");
 	private final Runnable putAwayOnTimeout =
 	    () -> putSystemBarsAway("timeout " + (HIDE_AFTER_MS / 1000) + " s");
-	private final float density;
+	private float density; // package 6.2: again at a rebuild (another display's density)
 
 	private View bar;
 	private LinearLayout buttons;
@@ -400,6 +400,7 @@ public final class SessionBar
 	void rebuild()
 	{
 		closeDialog();
+		density = activity.getResources().getDisplayMetrics().density;
 		container.removeView(bar);
 		inflate();
 		rootColor = 0; // the theme's colours changed: apply them again
