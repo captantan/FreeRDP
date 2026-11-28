@@ -168,6 +168,8 @@ public class BookmarkListAdapter extends RecyclerView.Adapter<BookmarkListAdapte
 	{
 		PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
 		popup.inflate(R.menu.bookmark_context_menu);
+		// captantan fork: "Open on" and a display, with an external display (roadmap 6.2)
+		com.freerdp.freerdpcore.captantan.OpenOnMenu.addTo(popup.getMenu(), anchor, refStr);
 		popup.setOnMenuItemClickListener(item -> {
 			int itemId = item.getItemId();
 			if (itemId == R.id.bookmark_connect)

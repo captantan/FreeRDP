@@ -93,6 +93,20 @@ public final class SessionWindow
 	 */
 	public static final String EXTRA_SESSION = "com.freerdp.freerdpcore.captantan.session";
 
+	/**
+	 * Package 6.2: boolean extra of a launch that makes a new task (FLAG_ACTIVITY_MULTIPLE_TASK)
+	 * for the session window of a display that has none, so that it is not taken for a window of
+	 * its own ({@link SessionLauncher#launch}).
+	 */
+	static final String EXTRA_SESSION_WINDOW = "com.freerdp.freerdpcore.captantan.session_window";
+
+	/**
+	 * Package 6.2: boolean extra of a launch that brings a session shown in a window on another
+	 * display to this one (the owner's choice for a tap in the connection list): the window it
+	 * reaches takes the session from the window that shows it ({@link #leaveFor}).
+	 */
+	static final String EXTRA_TAKE = "com.freerdp.freerdpcore.captantan.take";
+
 	/** What this class needs from the activity's private parts. Implemented in SessionActivity. */
 	public interface Ports
 	{
@@ -112,6 +126,12 @@ public final class SessionWindow
 
 		/** Upstream's onSessionDisconnected(): closes the window. */
 		void disconnected();
+
+		/**
+		 * Package 6.2: the activity's onNewIntent(), for a launch that the app hands to this
+		 * window itself ({@link #deliver}).
+		 */
+		void relaunch(Intent intent);
 	}
 
 	private static final String TAG = SessionRegistry.TAG;
@@ -229,7 +249,8 @@ public final class SessionWindow
 		this.ownWindow = (savedInstanceState != null)
 		                     ? savedInstanceState.getBoolean(STATE_OWN, false)
 		                     : launch != null &&
-		                           (launch.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0;
+		                           (launch.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0 &&
+		                           !launch.getBooleanExtra(EXTRA_SESSION_WINDOW, false);
 		if (shown != null)
 			activity.setIntent(shown);
 		Log.i(TAG, "window open: " + name + (shown != null ? " (recreated)" : "") +
@@ -421,7 +442,8 @@ public final class SessionWindow
 			return false;
 		}
 		final SessionWindow other = (target != null) ? target.getWindow() : null;
-		if (host != null && other != null && other != this)
+		if (host != null && other != null && other != this &&
+		    !intent.getBooleanExtra(EXTRA_TAKE, false))
 		{
 			// A session is shown in at most one window, and a launch that only names a session
 			// (the list, a shortcut, a notification) does not take it from the window that shows
@@ -437,28 +459,45 @@ public final class SessionWindow
 	}
 
 	/**
+	 * Package 6.2: a launch that the app hands to this window itself (the session window of the
+	 * display a launch is for, {@link SessionLauncher#launch}), as Android hands a launch that
+	 * reaches the window's task: through the activity's onNewIntent().
+	 */
+	void deliver(Intent intent)
+	{
+		if (destroyed || activity.isFinishing())
+			return;
+		Log.i(TAG, "launch handed to " + name + " (" + Displays.of(activity) + "): " +
+		               describe(intent));
+		ports.relaunch(intent);
+	}
+
+	/**
 	 * Package 6.2 (from the 6.1b review): a plain launch (not a new window) that reaches a window
-	 * of its own while no session window is open makes it the session window: it collects the
-	 * tabs of such launches, so it keeps the app's session window bounds from now on, not its
-	 * connection's.
+	 * of its own while its display has no session window makes it the session window of that
+	 * display: it collects the tabs of such launches, so it keeps the app's session window bounds
+	 * from now on, not its connection's.
 	 */
 	private void becomeSessionWindowFor(Intent intent)
 	{
 		if (!ownWindow || intent == null ||
-		    (intent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0)
+		    ((intent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0 &&
+		     !intent.getBooleanExtra(EXTRA_SESSION_WINDOW, false)))
 			return;
+		final int display = Displays.idOf(activity);
 		for (SessionWindow w : SessionTabs.getWindows())
 		{
-			if (w != this && !w.isOwnWindow())
+			if (w != this && !w.isOwnWindow() && Displays.idOf(w.getActivity()) == display)
 			{
 				Log.i(TAG, "window role: " + name + " stays a window of its own (a plain launch " +
-				               "reached it while " + w.getName() + " is the session window)");
+				               "reached it while " + w.getName() + " is the session window of " +
+				               Displays.of(activity) + ")");
 				return;
 			}
 		}
 		ownWindow = false;
-		Log.i(TAG, "window role: " + name + " is the session window now (a plain launch " +
-		               "reached it and no session window is open)");
+		Log.i(TAG, "window role: " + name + " is the session window of " + Displays.of(activity) +
+		               " now (a plain launch reached it and the display has no session window)");
 	}
 
 	/**

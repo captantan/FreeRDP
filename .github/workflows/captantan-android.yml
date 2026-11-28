@@ -391,7 +391,7 @@ jobs:
           for r in dimen/captantan_window_min_width dimen/captantan_window_min_height; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
-          for k in window_bounds setLaunchBounds setTaskDescription android:activity.launchDisplayId 'window title: ' 'window bounds stored: ' 'window bounds used for ' 'window bounds ignored for ' 'waits for the caption bar' 'connect size ' bringToFrontIfShown 'this desktop window only'; do
+          for k in window_bounds setLaunchBounds setTaskDescription android.activity.launchDisplayId 'window title: ' 'window bounds stored: ' 'window bounds used for ' 'window bounds ignored for ' 'waits for the caption bar' 'connect size ' bringToFrontIfShown 'this desktop window only'; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of window behaviour (6.1)"
           done
           echo "window behaviour: bounds class and key, manifest layout, minimum size, title, caption wait and log strings present"
@@ -448,6 +448,24 @@ jobs:
             grep -qF -- "$s" "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string '$s' of the statistics panel (7.1)"
           done
           echo "statistics panel: classes, native, libfreerdp additions, button, icon, layout, strings and log strings present"
+          # External displays (roadmap 6.2): the display log and the "Open on" menu, the launch
+          # display read under ActivityOptions' real key (a dot: the colon form is never set, and
+          # reading it dropped the picked display), the extras of a display's own session window
+          # and of a session moved to another display, the tab tokens a recreated window saves, the
+          # bounds format with an entry per display, the views built again for another density,
+          # the stats gate on the GFX mux, and the log strings that make each part checkable.
+          for c in Displays OpenOnMenu; do
+            grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
+          done
+          for r in string/captantan_open_on string/captantan_open_on_this_screen; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          if grep -qaF 'android:activity.launchDisplayId' "$RUNNER_TEMP/classes.dex.all"; then fail "the launch display is read under android:activity.launchDisplayId again, a key ActivityOptions never sets"; fi
+          for k in com.freerdp.freerdpcore.captantan.session_window com.freerdp.freerdpcore.captantan.take com.freerdp.freerdpcore.captantan.window.tabs 'displays: ' 'display added: ' 'display removed: ' 'display changed: ' 'list: shown on ' 'display question not asked' 'open on display ' 'move: ' 'launch handed to ' 'a new session window' 'window role: ' 'takes back ' 'destroyed without closing' 'density changed in ' 'made anew for another density' 'display(s) remembered' 'none stored for display '; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of external displays (6.2)"
+          done
+          grep -qF -- 'gfx: channel ready' "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string 'gfx: channel ready' (the stats gate on the GFX mux, 6.2)"
+          echo "external displays: classes, menu strings, launch display key, extras, bounds format, density rebuild, stats gate and log strings present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

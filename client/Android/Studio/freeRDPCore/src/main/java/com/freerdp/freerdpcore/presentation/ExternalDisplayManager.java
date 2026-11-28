@@ -33,8 +33,9 @@ class ExternalDisplayManager
 
 	void launchSessionWithDisplayPicker(String refStr)
 	{
-		// captantan fork: an open session's window comes to the front, with no display question
-		if (com.freerdp.freerdpcore.captantan.SessionLauncher.bringToFrontIfShown(activity, refStr))
+		// captantan fork: an open session's window comes to the front, with no display question;
+		// in desktop windowing no question at all, the list's display (roadmap 6.2)
+		if (com.freerdp.freerdpcore.captantan.SessionLauncher.launchFromList(activity, refStr))
 			return;
 		Display[] secondary = getSecondaryDisplays();
 		if (secondary.length == 0)

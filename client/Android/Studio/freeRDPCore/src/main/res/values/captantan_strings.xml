@@ -308,4 +308,8 @@
     <string name="captantan_stats_received">Received</string>
     <string name="captantan_stats_sent">Sent</string>
     <string name="captantan_stats_security">Security</string>
+    <!-- A connection's menu in the list, with an external display (package 6.2, captantan/OpenOnMenu.java) -->
+    <string name="captantan_open_on">Open on</string>
+    <!-- a display's name, and that the list is on it -->
+    <string name="captantan_open_on_this_screen">%1$s (this screen)</string>
 </resources>
