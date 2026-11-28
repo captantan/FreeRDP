@@ -241,8 +241,9 @@ public final class SessionLauncher
 	 * a session shown on another display to this one instead.</li>
 	 * <li>Otherwise the setting decides. A new window opens on the display, at the connection's
 	 * bounds for it. "This window" is the session window of that display (package 6.2: each
-	 * display has its own): it is handed the launch ({@link SessionWindow#deliver}); a display
-	 * without one gets a new one, a task of its own, at the session window's bounds for it.</li>
+	 * display has its own), else the window used last there, which becomes it: it is handed the
+	 * launch ({@link SessionWindow#deliver}); a display with no window gets a new session window,
+	 * a task of its own, at the session window's bounds for it.</li>
 	 * </ul>
 	 * Outside desktop windowing, a launch onto the launching activity's own display that no
 	 * session window there takes is a plain launch, as before package 6.2.
@@ -293,7 +294,9 @@ public final class SessionLauncher
 		Log.i(TAG, "launch from " + fromText + ": " +
 		               (live != null ? live.toString() : "new connection") + " opens in " +
 		               (newWindow  ? "a new window"
-		                : here != null ? "the session window " + here.getName()
+		                : here != null ? (here.isOwnWindow() ? "the window used last there, "
+		                                                     : "the session window ") +
+		                                     here.getName()
 		                : ownTask      ? "a new session window"
 		                               : "the session window") +
 		               " on display " + display + " (setting " + getPlacement(from).stored +
@@ -333,17 +336,27 @@ public final class SessionLauncher
 		return Displays.idOf(window.getActivity()) == display;
 	}
 
-	/** Package 6.2: the session window of {@code display} (used last, if more), or null. */
+	/**
+	 * Package 6.2: the window a "this window" launch for {@code display} goes to: the display's
+	 * session window (the one used last, if more); else, the owner's choice after the second run,
+	 * the window used last on the display, a window of its own, which then becomes the display's
+	 * session window ({@link SessionWindow#leaveFor}); null if the display has no window.
+	 */
 	private static SessionWindow sessionWindowOn(int display)
 	{
 		final List<SessionWindow> windows = SessionTabs.getWindows();
+		SessionWindow own = null;
 		for (int i = windows.size() - 1; i >= 0; i--)
 		{
 			final SessionWindow w = windows.get(i);
-			if (!w.isOwnWindow() && !w.getActivity().isFinishing() && isOn(w, display))
+			if (w.getActivity().isFinishing() || !isOn(w, display))
+				continue;
+			if (!w.isOwnWindow())
 				return w;
+			if (own == null)
+				own = w;
 		}
-		return null;
+		return own;
 	}
 
 	/**
