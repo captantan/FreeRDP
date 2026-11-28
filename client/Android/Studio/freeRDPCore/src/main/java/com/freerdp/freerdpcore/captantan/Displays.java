@@ -195,10 +195,16 @@ public final class Displays
 	/** The launch display an ActivityOptions bundle names ("none" if it names none). */
 	static String asked(android.os.Bundle options)
 	{
-		final int id = (options != null)
-		                   ? options.getInt("android:activity.launchDisplayId", Display.INVALID_DISPLAY)
-		                   : Display.INVALID_DISPLAY;
+		final int id = askedId(options);
 		return (id == Display.INVALID_DISPLAY) ? "none" : String.valueOf(id);
+	}
+
+	/** The launch display an ActivityOptions bundle names, or Display.INVALID_DISPLAY. */
+	static int askedId(android.os.Bundle options)
+	{
+		return (options != null)
+		           ? options.getInt(WindowBounds.KEY_LAUNCH_DISPLAY_ID, Display.INVALID_DISPLAY)
+		           : Display.INVALID_DISPLAY;
 	}
 
 	/** "[w1 on display 0, w2 on display 2]": the open session windows, the one used last last. */

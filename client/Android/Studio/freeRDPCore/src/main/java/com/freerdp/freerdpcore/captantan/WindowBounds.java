@@ -60,8 +60,13 @@ public final class WindowBounds
 {
 	private static final String TAG = SessionRegistry.TAG;
 	private static final String VERSION = "1";
-	/** ActivityOptions' bundle key for the launch display (ActivityOptions.KEY_LAUNCH_DISPLAY_ID). */
-	private static final String KEY_LAUNCH_DISPLAY_ID = "android:activity.launchDisplayId";
+	/**
+	 * ActivityOptions' bundle key for the launch display (its private KEY_LAUNCH_DISPLAY_ID, the
+	 * same since API 26). A dot after "android", unlike most of its keys: package 6.2 found that
+	 * "android:activity.launchDisplayId", read here until then, is never set, so the display
+	 * picked in upstream's question was dropped whenever stored bounds were used.
+	 */
+	static final String KEY_LAUNCH_DISPLAY_ID = "android.activity.launchDisplayId";
 	/**
 	 * Package 6.1b: the session window's bounds (the window with the tabs), app-wide state in the
 	 * app's default preferences, in the format of {@link ConnectionPrefs#STATE_WINDOW_BOUNDS}.
@@ -227,8 +232,7 @@ public final class WindowBounds
 
 	private static int askedDisplay(Bundle options)
 	{
-		return (options != null) ? options.getInt(KEY_LAUNCH_DISPLAY_ID, Display.INVALID_DISPLAY)
-		                         : Display.INVALID_DISPLAY;
+		return Displays.askedId(options);
 	}
 
 	/** The stored bounds if they suit this display, moved onto it if need be; null if not. */
