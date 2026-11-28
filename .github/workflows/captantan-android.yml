@@ -461,7 +461,7 @@ jobs:
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           if grep -qaF 'android:activity.launchDisplayId' "$RUNNER_TEMP/classes.dex.all"; then fail "the launch display is read under android:activity.launchDisplayId again, a key ActivityOptions never sets"; fi
-          for k in com.freerdp.freerdpcore.captantan.session_window com.freerdp.freerdpcore.captantan.take com.freerdp.freerdpcore.captantan.window.tabs 'displays: ' 'display added: ' 'display removed: ' 'display changed: ' 'list: shown on ' 'display question not asked' 'open on display ' 'move: ' 'launch handed to ' 'a new session window' 'window role: ' 'takes back ' 'destroyed without closing' 'density changed in ' 'made anew for another density' 'display(s) remembered' 'none stored for display '; do
+          for k in com.freerdp.freerdpcore.captantan.session_window com.freerdp.freerdpcore.captantan.take com.freerdp.freerdpcore.captantan.window.tabs 'displays: ' 'display added: ' 'display removed: ' 'display changed: ' 'list: shown on ' 'list asked for from ' 'display question not asked' 'open on display ' 'move: ' 'launch handed to ' 'a new session window' 'window role: ' 'takes back ' 'destroyed without closing' 'density changed in ' 'made anew for another density' 'display(s) remembered' 'none stored for display '; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of external displays (6.2)"
           done
           grep -qF -- 'gfx: channel ready' "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string 'gfx: channel ready' (the stats gate on the GFX mux, 6.2)"

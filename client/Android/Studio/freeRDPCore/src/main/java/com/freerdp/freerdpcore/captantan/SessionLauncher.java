@@ -507,6 +507,13 @@ public final class SessionLauncher
 			if (intent == null)
 				return;
 		}
-		from.startActivity(intent);
+		// Package 6.2: on the display of the window it is opened from, where a tap then opens the
+		// connection (the list's task moves there if Android lets it; "list: shown on" says).
+		final ActivityOptions o = ActivityOptions.makeBasic();
+		o.setLaunchDisplayId(Displays.idOf(from));
+		Log.i(TAG, "list asked for from " + from.getLocalClassName() + " on " + Displays.of(from) +
+		               (newConnection ? ", for a new connection" : ""));
+		from.startActivity(intent, Displays.idOf(from) != Display.INVALID_DISPLAY ? o.toBundle()
+		                                                                          : null);
 	}
 }

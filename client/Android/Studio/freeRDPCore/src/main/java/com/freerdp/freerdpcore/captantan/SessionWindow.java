@@ -680,10 +680,8 @@ public final class SessionWindow
 	{
 		release("left for the connection list");
 		dropUnstarted();
-		final Intent list =
-		    activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
-		if (list != null)
-			activity.startActivity(list);
+		// on this window's display (package 6.2)
+		SessionLauncher.showConnectionList(activity, false);
 		activity.finish();
 	}
 
