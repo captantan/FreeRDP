@@ -260,6 +260,15 @@ public final class SessionWindow
 		this.trackpad = new TrackpadInput(this, sessionView, scrollView, input);
 		this.touchModes = new TouchModeSwitch(this, input, touchPointerView, trackpad);
 		this.pen = new PenInput(this, sessionView, trackpad);
+		// Package 8.1: a window that is closing while it is still on screen may still open the
+		// "Close all sessions?" dialog (after onDestroy, Android no longer lets the app).
+		activity.getLifecycle().addObserver(new androidx.lifecycle.DefaultLifecycleObserver() {
+			@Override public void onPause(androidx.lifecycle.LifecycleOwner owner)
+			{
+				if (activity.isFinishing() && !activity.isChangingConfigurations())
+					ClosePrompts.windowFinishing(SessionWindow.this);
+			}
+		});
 		this.keyCapture = new KeyCaptureController(this);
 		bar.watchKeyCapture(keyCapture);
 		this.night = activity.getResources().getConfiguration().uiMode &

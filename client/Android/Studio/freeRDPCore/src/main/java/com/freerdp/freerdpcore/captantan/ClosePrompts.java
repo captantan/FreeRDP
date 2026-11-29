@@ -37,7 +37,10 @@ import java.util.List;
  * gone to the session window used last on the same display (package 6.1b), which asks "Keep" or
  * "Disconnect"; with no such window, but one on another display, that one asks "Leave running" or
  * "Disconnect"; with no session window left, a small dialog of its own ({@link
- * ClosePromptActivity}) asks "Close all sessions?" if any session is still running.</li>
+ * ClosePromptActivity}) asks "Close all sessions?" if any session is still running. That one is
+ * opened while the last window pauses on its way out ({@link #windowFinishing}): once it is gone,
+ * Android does not let the app open it. If it does not appear, the question is an alert in the
+ * notification shade ("Disconnect all").</li>
  * </ul>
  * A window closed after its own question (or with nothing running) asks nothing more. UI thread.
  *
@@ -167,7 +170,7 @@ final class ClosePrompts
 			final List<SessionHost> all = running(SessionRegistry.getSessions());
 			if (all.isEmpty())
 				return;
-			askCloseAll(closed, all);
+			askCloseAll(closed, all, "closed");
 			return;
 		}
 		if (moved.isEmpty())
@@ -251,13 +254,30 @@ final class ClosePrompts
 			d.dismiss();
 	}
 
+	/**
+	 * {@code window} is pausing because it closes (its ×, a swipe in Recents), still on screen: if
+	 * it is the last session window and sessions run, "Close all sessions?" opens now, while
+	 * Android still lets the app open it (after the window is gone it does not: a first build
+	 * asked from onDestroy and the dialog never came).
+	 */
+	static void windowFinishing(SessionWindow window)
+	{
+		if (window.closeAsked || !isLastWindow(window))
+			return;
+		final List<SessionHost> all = running(SessionRegistry.getSessions());
+		if (all.isEmpty())
+			return;
+		window.closeAsked = true;
+		askCloseAll(window, all, "is closing");
+	}
+
 	/** No session window is left and sessions run: "Close all sessions?" in a dialog of its own. */
-	private static void askCloseAll(SessionWindow closed, List<SessionHost> all)
+	private static void askCloseAll(SessionWindow closed, List<SessionHost> all, String when)
 	{
 		final Activity from = closed.getActivity();
 		final int display = Displays.idOf(from);
-		Log.i(TAG, "close: " + closed.getName() + " was the last session window, " + all.size() +
-		               " session(s) still running: asking whether to close all (" +
+		Log.i(TAG, "close: " + closed.getName() + " " + when + ", the last session window; " +
+		               all.size() + " session(s) still running: asking whether to close all (" +
 		               Displays.of(from) + "): " + all);
 		final Intent ask = new Intent(from, ClosePromptActivity.class)
 		                       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
@@ -277,11 +297,19 @@ final class ClosePrompts
 		}
 		if (handler == null)
 			handler = new Handler(Looper.getMainLooper());
+		final android.content.Context app = from.getApplicationContext();
 		handler.postDelayed(() -> {
-			if (ClosePromptActivity.lastShown < asked)
-				Log.w(TAG, "close: the \"Close all sessions?\" dialog did not appear within " +
-				               SHOWN_CHECK_MS + " ms (the system may not let the app open it " +
-				               "now); the sessions go on, the notification can end them");
+			if (ClosePromptActivity.lastShown >= asked)
+				return;
+			final List<SessionHost> now = running(SessionRegistry.getSessions());
+			if (now.isEmpty() || !SessionTabs.getWindows().isEmpty())
+				return;
+			final boolean posted = SessionNotifications.postCloseAll(app, now, names(now));
+			Log.w(TAG, "close: the \"Close all sessions?\" dialog did not appear within " +
+			               SHOWN_CHECK_MS + " ms (the system may not let the app open it now); " +
+			               (posted ? "asked in a notification instead"
+			                       : "notifications are off, the sessions go on") +
+			               ": " + now);
 		}, SHOWN_CHECK_MS);
 	}
 }

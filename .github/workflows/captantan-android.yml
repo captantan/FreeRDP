@@ -544,7 +544,7 @@ jobs:
           for r in string/captantan_close_all_title string/captantan_close_window_title string/captantan_close_moved_title string/captantan_close_keep style/Theme.Captantan.Prompt; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
-          for k in 'close: ' "'s connection list asks first (" ' was the last session window, ' ' session(s) running; ' '"Close all sessions?" shown ('; do
+          for k in 'close: ' "'s connection list asks first (" ', the last session window; ' 'did not appear within ' ' session(s) running; ' '"Close all sessions?" shown ('; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the close questions (8.1)"
           done
           grep -qF 'captantan.ClosePromptActivity' aFreeRDP/src/main/AndroidManifest.xml || fail "the manifest lacks ClosePromptActivity"

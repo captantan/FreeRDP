@@ -34,6 +34,7 @@ public final class ClosePromptActivity extends AppCompatActivity
 	{
 		super.onCreate(savedInstanceState);
 		lastShown = SystemClock.uptimeMillis();
+		SessionNotifications.cancelCloseAll(this);
 		final List<SessionHost> all = ClosePrompts.running(SessionRegistry.getSessions());
 		if (all.isEmpty())
 		{
