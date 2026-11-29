@@ -329,7 +329,7 @@ public final class SessionLauncher
 			// A new desktop window opens where the connection's last one was on that display
 			// (packages 6.1, 6.2).
 			intent.addFlags(newWindowFlags(from));
-			from.startActivity(intent, WindowBounds.forLaunch(from, intent, display, desktop));
+			startNewWindow(from, intent, WindowBounds.forLaunch(from, intent, display, desktop));
 			// Package 8.1: the page that asked goes back to what its window showed (or closes).
 			if (page != null)
 				page.pageOpenedElsewhere();
@@ -342,7 +342,7 @@ public final class SessionLauncher
 			// session window was last on that display (6.1b).
 			intent.addFlags(newWindowFlags(from) & ~Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
 			intent.putExtra(SessionWindow.EXTRA_SESSION_WINDOW, true);
-			from.startActivity(intent, WindowBounds.forTabWindowLaunch(from, display, desktop));
+			startNewWindow(from, intent, WindowBounds.forTabWindowLaunch(from, display, desktop));
 			return;
 		}
 		intent.addFlags(SessionWindow.LAUNCH_FLAGS);
@@ -482,8 +482,8 @@ public final class SessionLauncher
 		               ")");
 		// A new desktop window opens where the connection's last one was (package 6.1), on the
 		// display of the window it is opened from (6.2, the owner's choice for the eject).
-		from.startActivity(intent, WindowBounds.forLaunch(from, host, Displays.idOf(from),
-		                                                  isDesktopWindowing(from)));
+		startNewWindow(from, intent, WindowBounds.forLaunch(from, host, Displays.idOf(from),
+		                                                    isDesktopWindowing(from)));
 	}
 
 	/**
@@ -499,6 +499,19 @@ public final class SessionLauncher
 		return (from instanceof SessionActivity)
 		           ? NEW_WINDOW_FLAGS | Intent.FLAG_ACTIVITY_PREVIOUS_IS_TOP
 		           : NEW_WINDOW_FLAGS;
+	}
+
+	/**
+	 * Package 8.1: starts a launch meant to make a new window. Its options go with it, so that
+	 * if Android hands it to a session window anyway, that window can send it again as it was
+	 * ({@link NewWindowActivity}).
+	 */
+	private static void startNewWindow(Activity from, Intent intent, Bundle options)
+	{
+		if (options != null)
+			intent.putExtra(NewWindowActivity.EXTRA_OPTIONS, options);
+		intent.putExtra(NewWindowActivity.EXTRA_ASKED_AT, android.os.SystemClock.elapsedRealtime());
+		from.startActivity(intent, options);
 	}
 
 	/**
@@ -577,7 +590,7 @@ public final class SessionLauncher
 			// task of its own, where the session window was last on that display.
 			intent.addFlags(newWindowFlags(from) & ~Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
 			intent.putExtra(SessionWindow.EXTRA_SESSION_WINDOW, true);
-			from.startActivity(intent, WindowBounds.forTabWindowLaunch(from, display, true));
+			startNewWindow(from, intent, WindowBounds.forTabWindowLaunch(from, display, true));
 			return;
 		}
 		intent.addFlags(SessionWindow.LAUNCH_FLAGS);

@@ -313,6 +313,9 @@
         <item quantity="other">%1$s keep running in the background. Leave them running, or disconnect them?</item>
     </plurals>
     <string name="captantan_close_keep">Keep</string>
+    <!-- A tab's menu (roadmap 8.1): %1$s is what the other window shows (a session's name, or
+         captantan_tab_page) -->
+    <string name="captantan_tab_move_to">Move to window: %1$s</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
     <string name="captantan_back_other_tabs">Leave running closes this window; the other sessions in its tabs keep running too.</string>

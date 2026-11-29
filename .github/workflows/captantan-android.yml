@@ -538,16 +538,17 @@ jobs:
           if grep -n 'HomeActivity.class' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/*.java; then fail "fork code launches HomeActivity again; the connection list is the session window's page (8.1)"; fi
           # Closing a window while sessions run asks about them (8.1, the owner's review): Back on
           # the list first, a window the system closed afterwards, the last one "Close all sessions?".
-          for c in ClosePrompts ClosePromptActivity; do
+          for c in ClosePrompts ClosePromptActivity NewWindowActivity; do
             grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
           done
-          for r in string/captantan_close_all_title string/captantan_close_window_title string/captantan_close_moved_title string/captantan_close_keep style/Theme.Captantan.Prompt; do
+          for r in string/captantan_close_all_title string/captantan_close_window_title string/captantan_close_moved_title string/captantan_close_keep string/captantan_tab_move_to style/Theme.Captantan.Prompt; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
-          for k in 'close: ' "'s connection list asks first (" ', the last session window; ' 'did not appear within ' ' session(s) running; ' '"Close all sessions?" shown ('; do
+          for k in 'close: ' "'s connection list asks first (" ', the last session window; ' 'did not appear within ' ' session(s) running; ' '"Close all sessions?" shown (' 'a new-window launch reached ' 'move: '; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the close questions (8.1)"
           done
           grep -qF 'captantan.ClosePromptActivity' aFreeRDP/src/main/AndroidManifest.xml || fail "the manifest lacks ClosePromptActivity"
+          grep -qF 'captantan.NewWindowActivity' aFreeRDP/src/main/AndroidManifest.xml || fail "the manifest lacks NewWindowActivity"
           grep -qF 'ClosePrompts.afterClose(' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/SessionTabs.java || fail "SessionTabs.closed no longer asks about a closed window's sessions"
           echo "new-tab page: class, resources, extras, HomeActivity's forward, affinity, theme, close questions and log strings present"
 

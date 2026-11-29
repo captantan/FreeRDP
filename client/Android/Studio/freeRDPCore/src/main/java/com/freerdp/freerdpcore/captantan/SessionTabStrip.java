@@ -951,8 +951,17 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				m.getMenu()
 				    .add(Menu.NONE, eject, 1, R.string.captantan_switcher_open_new_window)
 				    .setIcon(R.drawable.captantan_ic_open_in_new_window);
+			// Package 8.1 (the owner's review): "Move to" each other session window.
+			final java.util.List<SessionWindow> others = window.otherWindows();
+			final int moveBase = 100;
+			for (int i = 0; i < others.size(); i++)
+				m.getMenu()
+				    .add(Menu.NONE, moveBase + i, 2,
+				         activity.getString(R.string.captantan_tab_move_to,
+				                            others.get(i).describeForMenu()))
+				    .setIcon(R.drawable.captantan_ic_open_in_new_window);
 			m.getMenu()
-			    .add(Menu.NONE, disconnect, 2, R.string.captantan_switcher_disconnect)
+			    .add(Menu.NONE, disconnect, 3, R.string.captantan_switcher_disconnect)
 			    .setIcon(R.drawable.captantan_ic_disconnect);
 			m.setOnMenuItemClickListener(item -> {
 				if (item.getItemId() == eject)
@@ -960,6 +969,12 @@ final class SessionTabStrip implements SessionRegistry.Listener
 					Log.i(TAG, "tab: " + window.getName() + " open " + host + " in a new window");
 					SessionLauncher.openInNewWindow(activity, host,
 					                                "its tab's menu in " + window.getName());
+				}
+				else if (item.getItemId() >= moveBase &&
+				         item.getItemId() < moveBase + others.size())
+				{
+					window.moveTab(host, others.get(item.getItemId() - moveBase),
+					               "its tab's menu");
 				}
 				else
 				{

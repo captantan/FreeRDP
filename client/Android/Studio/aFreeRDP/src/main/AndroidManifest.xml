@@ -130,6 +130,15 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- captantan fork: sends again a new-window launch that reached a session window (roadmap
+             8.1, captantan/NewWindowActivity.java); no UI, finishes at once -->
+        <activity
+            android:name="com.freerdp.freerdpcore.captantan.NewWindowActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- captantan fork: "Close all sessions?" after the last session window closed (roadmap 8.1,
              captantan/ClosePrompts.java); a dialog with no window behind it -->
         <activity

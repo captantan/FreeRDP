@@ -280,6 +280,7 @@ public final class SessionWindow
 		                         ? savedInstanceState.getParcelable(STATE_SHOWN)
 		                         : null;
 		final Intent launch = activity.getIntent();
+		NewWindowActivity.opened(launch); // package 8.1: the new-window launch that made it
 		this.ownWindow = (savedInstanceState != null)
 		                     ? savedInstanceState.getBoolean(STATE_OWN, false)
 		                     : launch != null &&
@@ -507,6 +508,14 @@ public final class SessionWindow
 	 */
 	public boolean leaveFor(Intent intent)
 	{
+		if (NewWindowActivity.misdelivered(this, intent))
+		{
+			// Package 8.1: a new-window launch that Android handed to this window: it is sent
+			// again from a window of no session; this window keeps what it shows.
+			activity.setIntent(host != null ? SessionLauncher.intentFor(activity, host)
+			                                : pageIntent(activity, false));
+			return false;
+		}
 		if (intent != null && intent.getBooleanExtra(EXTRA_PAGE, false))
 		{
 			// Package 8.1: the page is asked for (the switcher, a notification of a session that
@@ -891,6 +900,46 @@ public final class SessionWindow
 		showPage("Back from " + was, false);
 		if (was.redirectsMicrophoneOrCamera())
 			toast(activity.getText(R.string.captantan_back_capture_note));
+	}
+
+	/** Package 8.1: the other open session windows, the one used last first (the tab menu). */
+	java.util.List<SessionWindow> otherWindows()
+	{
+		final java.util.List<SessionWindow> all = SessionTabs.getWindows();
+		final java.util.List<SessionWindow> out = new java.util.ArrayList<>();
+		for (int i = all.size() - 1; i >= 0; i--)
+		{
+			final SessionWindow w = all.get(i);
+			if (w != this && !w.destroyed && !w.activity.isFinishing())
+				out.add(w);
+		}
+		return out;
+	}
+
+	/** Package 8.1: how the tab menu names this window: what it shows. */
+	String describeForMenu()
+	{
+		if (host != null)
+			return host.getTitle();
+		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
+		return tabs.isEmpty() ? activity.getString(R.string.captantan_tab_page)
+		                      : tabs.get(tabs.size() - 1).getTitle();
+	}
+
+	/**
+	 * Package 8.1 (the owner's review): one of this window's tabs moves to {@code to}, which shows
+	 * it and comes to the front. If this window showed it, it shows its next tab, or closes if it
+	 * was its only one (as for the eject).
+	 */
+	void moveTab(SessionHost tab, SessionWindow to, String askedFrom)
+	{
+		if (destroyed || to == null || to == this || to.destroyed || tab == null ||
+		    !tab.isLive() || tab.isEnding())
+			return;
+		Log.i(TAG, "move: " + tab + " from " + name + " to " + to.getName() + " (" + askedFrom +
+		               "; " + Displays.of(activity) + " -> " + Displays.of(to.activity) + ")");
+		to.show(tab);
+		SessionLauncher.bringToFront(to, name + " (a tab moved there)");
 	}
 
 	/**
