@@ -29,12 +29,13 @@ import com.freerdp.freerdpcore.presentation.HomeViewModel;
 import java.util.List;
 
 /**
- * The hook in upstream's {@code BookmarkListAdapter.showBookmarkMenu}, after the menu is inflated
- * and before it is shown. Upstream's items, ids and click handling are unchanged:
+ * The hooks in upstream's {@code BookmarkListAdapter.showBookmarkMenu}: {@link #prepare} after the
+ * menu is inflated, {@link #show} instead of showing it. Upstream's items, ids and click handling
+ * are unchanged:
  *
  * <ul>
- * <li>each item gets its icon and the menu shows them (Material 3 menus with leading icons), and
- * the menu opens at the end of the row's options button;
+ * <li>each item gets its icon, and the menu is drawn as a Material 3 menu ({@link MaterialMenu})
+ * at the end of the row's options button;
  * <li>"Open on", with an external display ({@link OpenOnMenu#addTo});
  * <li>Delete asks first, naming the connection; only "Delete" deletes, through upstream's
  * {@link HomeViewModel#deleteBookmark} (what upstream's own handler calls), so the fork's
@@ -82,6 +83,15 @@ public final class ConnectionMenu
 				return true;
 			});
 		}
+	}
+
+	/**
+	 * Hook in place of upstream's {@code popup.show()}: the same menu, with upstream's listener
+	 * already set, drawn as a Material 3 menu ({@link MaterialMenu}); Delete in the error colour.
+	 */
+	public static void show(PopupMenu popup, View anchor)
+	{
+		MaterialMenu.show(anchor, popup.getMenu(), R.id.bookmark_delete);
 	}
 
 	private static void icon(Menu menu, int id, int drawable)

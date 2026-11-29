@@ -29,6 +29,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -54,6 +55,7 @@ import com.freerdp.freerdpcore.presentation.BookmarkActivity;
 import com.freerdp.freerdpcore.presentation.HomeViewModel;
 import com.freerdp.freerdpcore.utils.BookmarkListAdapter;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -222,12 +224,37 @@ final class ConnectionList
 		final Menu menu = bar.getMenu();
 		menu.removeItem(R.id.action_search);
 		menu.removeItem(R.id.newBookmark);
+		// Settings in the bar; the rest (Help, About) in the fork's Material menu behind "more"
+		// (the toolbar's own overflow menu is AppCompat's, in the older style).
+		final List<MenuItem> more = new ArrayList<>();
 		for (int i = 0; i < menu.size(); i++)
 		{
 			final MenuItem item = menu.getItem(i);
-			item.setShowAsAction(item.getItemId() == R.id.appSettings
-			                         ? MenuItem.SHOW_AS_ACTION_ALWAYS
-			                         : MenuItem.SHOW_AS_ACTION_NEVER);
+			if (item.getItemId() == R.id.appSettings)
+				item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+			else
+				more.add(item);
+		}
+		if (!more.isEmpty())
+		{
+			for (MenuItem item : more)
+				item.setVisible(false);
+			final View button = LayoutInflater.from(bar.getContext())
+			                        .inflate(R.layout.captantan_list_more, bar, false);
+			button.setOnClickListener(v -> {
+				final PopupMenu holder = new PopupMenu(activity, v);
+				for (MenuItem item : more)
+					holder.getMenu()
+					    .add(Menu.NONE, item.getItemId(), Menu.NONE, item.getTitle())
+					    .setIcon(item.getIcon());
+				holder.setOnMenuItemClickListener(activity::onOptionsItemSelected);
+				MaterialMenu.show(v, holder.getMenu());
+			});
+			final MenuItem overflow =
+			    menu.add(Menu.NONE, R.id.captantan_list_more, Menu.CATEGORY_SECONDARY,
+			             R.string.captantan_list_more);
+			overflow.setActionView(button);
+			overflow.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
 		}
 		bar.setOnMenuItemClickListener(activity::onOptionsItemSelected);
 	}

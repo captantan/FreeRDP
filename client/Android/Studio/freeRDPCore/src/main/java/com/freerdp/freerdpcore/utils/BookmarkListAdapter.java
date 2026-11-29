@@ -201,7 +201,7 @@ public class BookmarkListAdapter extends RecyclerView.Adapter<BookmarkListAdapte
 			}
 			return false;
 		});
-		popup.show();
+		com.freerdp.freerdpcore.captantan.ConnectionMenu.show(popup, anchor); // captantan fork: Material 3 menu (7.2b)
 	}
 
 	static class ViewHolder extends RecyclerView.ViewHolder

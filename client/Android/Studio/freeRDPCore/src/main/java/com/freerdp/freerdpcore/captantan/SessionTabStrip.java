@@ -932,7 +932,7 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				}
 				return true;
 			});
-			m.show();
+			MaterialMenu.show(view, m.getMenu(), disconnect); // 7.2b: the Material 3 menu
 			return true;
 		}
 	}

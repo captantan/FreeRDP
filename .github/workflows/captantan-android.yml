@@ -476,10 +476,10 @@ jobs:
           # Restyle of upstream's screens (roadmap 7.2b): the connection list's Material frame
           # (search bar, search view, running card, empty state, rows) and the row menu, with the
           # hooks in upstream's files that reach them.
-          for c in ConnectionList ConnectionRows ConnectionMenu; do
+          for c in ConnectionList ConnectionRows ConnectionMenu MaterialMenu; do
             grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
           done
-          for r in layout/captantan_connection_list layout/captantan_list_running layout/captantan_list_section layout/captantan_list_empty id/captantan_list_search_bar id/captantan_list_search_view id/captantan_list_results id/captantan_list_add drawable/captantan_ic_connect drawable/captantan_ic_edit drawable/captantan_ic_share drawable/captantan_ic_delete drawable/captantan_ic_display string/captantan_list_search_hint string/captantan_list_delete_title string/captantan_list_empty_title; do
+          for r in layout/captantan_connection_list layout/captantan_list_running layout/captantan_list_section layout/captantan_list_empty layout/captantan_menu_item layout/captantan_list_more id/captantan_list_search_bar id/captantan_list_search_view id/captantan_list_results id/captantan_list_add drawable/captantan_ic_connect drawable/captantan_ic_edit drawable/captantan_ic_share drawable/captantan_ic_delete drawable/captantan_ic_display string/captantan_list_search_hint string/captantan_list_delete_title string/captantan_list_empty_title; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           for k in 'list: Material frame installed' 'list: quick connect from the search field' 'list: bookmark '; do
@@ -487,6 +487,7 @@ jobs:
           done
           SRC=freeRDPCore/src/main/java/com/freerdp/freerdpcore
           grep -qF 'captantan.ConnectionMenu.prepare(popup, anchor, refStr)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter no longer hands its row menu to captantan/ConnectionMenu"
+          grep -qF 'captantan.ConnectionMenu.show(popup, anchor)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter shows its row menu itself again, not as captantan/MaterialMenu"
           grep -qF 'captantan.HomeSessions.attach(this, binding.getRoot())' "$SRC/presentation/HomeActivity.java" || fail "HomeActivity no longer calls captantan/HomeSessions.attach (the list's frame)"
           for id in recyclerViewBookmarks bookmark_icon1 bookmark_icon2 bookmark_text1 bookmark_text2; do
             grep -rqF "@+id/$id" freeRDPCore/src/main/res/layout/home.xml freeRDPCore/src/main/res/layout/bookmark_list_item.xml || fail "upstream's list layouts lost the id $id that captantan/ConnectionList and ConnectionRows restyle"

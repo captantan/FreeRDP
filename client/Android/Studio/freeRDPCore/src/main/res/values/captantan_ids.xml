@@ -7,4 +7,6 @@
     <item name="captantan_tag_row_session" type="id" />
     <!-- roadmap 4.3: the session view's TrackpadInput (captantan/TrackpadInput.java) -->
     <item name="captantan_tag_trackpad" type="id" />
+    <!-- roadmap 7.2b: the search bar's "more" item (captantan/ConnectionList.java) -->
+    <item name="captantan_list_more" type="id" />
 </resources>

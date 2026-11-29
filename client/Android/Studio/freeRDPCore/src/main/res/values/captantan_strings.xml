@@ -325,6 +325,8 @@
     <string name="captantan_list_row_options">Options for %1$s</string>
     <!-- the save button of a recent quick connect, for screen readers: the host -->
     <string name="captantan_list_row_save">Save %1$s as a connection</string>
+    <!-- the search bar's button that opens Help and About -->
+    <string name="captantan_list_more">More options</string>
     <string name="captantan_list_delete">Delete</string>
     <!-- the connection's name -->
     <string name="captantan_list_delete_title">Delete %1$s?</string>

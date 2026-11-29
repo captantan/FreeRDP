@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: the search bar's "more" button (roadmap 7.2b, captantan/ConnectionList.java),
+     which opens Help and About in the fork's Material menu. -->
+<ImageButton xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:background="?attr/actionBarItemBackground"
+    android:contentDescription="@string/captantan_list_more"
+    android:src="@drawable/ic_more_vert"
+    android:tooltipText="@string/captantan_list_more"
+    app:tint="?attr/colorOnSurfaceVariant" />
