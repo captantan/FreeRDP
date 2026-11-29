@@ -312,4 +312,22 @@
     <string name="captantan_open_on">Open on</string>
     <!-- a display's name, and that the list is on it -->
     <string name="captantan_open_on_this_screen">%1$s (this screen)</string>
+    <!-- The connection list in Material 3 form (package 7.2b, captantan/ConnectionList.java,
+         ConnectionRows.java, ConnectionMenu.java) -->
+    <string name="captantan_list_search_hint">Search or enter a host</string>
+    <string name="captantan_list_new">New connection</string>
+    <string name="captantan_list_running">Running</string>
+    <string name="captantan_list_connections">Connections</string>
+    <string name="captantan_list_empty_title">No connections yet</string>
+    <string name="captantan_list_empty_text">Add a computer to connect to it with one tap. To connect once without saving it, search for its host name.</string>
+    <string name="captantan_list_connect_once">Connect once</string>
+    <!-- a row's options button, for screen readers: the connection's name -->
+    <string name="captantan_list_row_options">Options for %1$s</string>
+    <!-- the save button of a recent quick connect, for screen readers: the host -->
+    <string name="captantan_list_row_save">Save %1$s as a connection</string>
+    <string name="captantan_list_delete">Delete</string>
+    <!-- the connection's name -->
+    <string name="captantan_list_delete_title">Delete %1$s?</string>
+    <string name="captantan_list_delete_title_unnamed">Delete this connection?</string>
+    <string name="captantan_list_delete_message">Its settings and saved password are deleted with it. This can\'t be undone.</string>
 </resources>
