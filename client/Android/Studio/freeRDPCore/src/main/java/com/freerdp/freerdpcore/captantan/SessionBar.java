@@ -579,10 +579,19 @@ public final class SessionBar
 		note.setText(SessionBarSettings.bookmarkIdOf(forHost) > 0
 		                 ? R.string.captantan_bar_settings_saved
 		                 : R.string.captantan_bar_settings_unsaved);
-		// package 6.1b: a desktop window shows no bar, its buttons are on the tab strip
+		// package 6.1b: a desktop window shows no bar, its buttons are on the tab strip; since
+		// 7.2b the bar's own controls (mode, full screen, edge, opacity) are not shown there
 		if (inTabStrip())
+		{
 			note.setText(activity.getString(R.string.captantan_bar_settings_desktop) + " " +
 			             note.getText());
+			for (View c : new View[] { v.findViewById(R.id.captantan_bar_settings_mode_label),
+			                           modes, keep, edgeLabel, edges,
+			                           v.findViewById(R.id.captantan_bar_settings_opacity_label),
+			                           slider })
+				if (c != null)
+					c.setVisibility(View.GONE);
+		}
 
 		modes.addOnButtonCheckedListener((group, id, checked) -> {
 			if (!checked)

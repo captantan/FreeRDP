@@ -18,6 +18,7 @@
         android:paddingRight="24dp">
 
         <TextView
+            android:id="@+id/captantan_bar_settings_mode_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/captantan_bar_mode"
@@ -110,6 +111,7 @@
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <TextView
+            android:id="@+id/captantan_bar_settings_opacity_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
