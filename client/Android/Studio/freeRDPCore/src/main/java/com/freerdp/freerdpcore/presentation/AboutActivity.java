@@ -63,6 +63,7 @@ public class AboutActivity extends AppCompatActivity
 			}
 		});
 
+		com.freerdp.freerdpcore.captantan.ThemedPages.attach(mWebView); // captantan fork: theme colours
 		populate();
 	}
 
@@ -128,6 +129,7 @@ public class AboutActivity extends AppCompatActivity
 		                        .replaceAll("%SYSTEM_VERSION%", Build.VERSION.RELEASE)
 		                        .replaceAll("%DEVICE_MODEL%", Build.MODEL);
 
-		mWebView.loadDataWithBaseURL(base, html, "text/html", null, "about:blank");
+		mWebView.loadDataWithBaseURL(base, com.freerdp.freerdpcore.captantan.ThemedPages.style(this, html), // captantan fork
+		                             "text/html", null, "about:blank");
 	}
 }

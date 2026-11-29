@@ -8,11 +8,11 @@
 package com.freerdp.freerdpcore.captantan;
 
 import android.util.Log;
-import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.AutoCompleteTextView;
 
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.google.android.material.textfield.TextInputLayout;
 
 import com.freerdp.freerdpcore.R;
 import com.freerdp.freerdpcore.presentation.SessionActivity;
@@ -20,8 +20,9 @@ import com.freerdp.freerdpcore.presentation.SessionActivity;
 /**
  * The session bar's remote scale choice, one per {@link SessionBar}. Package 4.2 made it a bar
  * button with a menu; in 5.2 the button's slot went to "reset zoom" (so the capture button fits),
- * and the choice moved into the bar's settings sheet as a row of choice chips: the values of the
- * "Remote scale" setting ({@link RemoteScale}), the one in force checked. "Automatic" says what
+ * and the choice moved into the bar's settings sheet as a row of choice chips, since 7.2b (the
+ * owner found the chips too big) a dropdown field: the values of the "Remote scale" setting
+ * ({@link RemoteScale}), the one in force shown. "Automatic" says what
  * it gives in this window ("Automatic (175 %)"); "Custom" is listed only while it is the setting,
  * with its percentage (the percentage itself is set in "RDP options").
  *
@@ -29,7 +30,7 @@ import com.freerdp.freerdpcore.presentation.SessionActivity;
  * be (all its other settings kept), so it is there after a reconnect and in the bookmark editor.
  * A session without a saved bookmark (quick connect) keeps it for that session only, as the bar's
  * other settings do ({@link SessionBarSettings#save}). A {@code freerdp://} link has the scale of
- * its arguments: the sheet says so instead of offering the chips.
+ * its arguments: the sheet says so instead of offering the choice.
  *
  * <p>Then the window asks the server again at once ({@link SessionResizeController#askAgain}):
  * after the usual settle wait, one layout request with the same size and the new scale, which
@@ -51,18 +52,18 @@ final class RemoteScaleSwitch
 	}
 
 	/**
-	 * Fills the settings sheet's chips for {@code host}. False, and the chips hidden, when the
+	 * Fills the settings sheet's dropdown for {@code host}. False, and the field hidden, when the
 	 * session's scale is not the bar's to change (a link).
 	 */
-	boolean fill(ChipGroup chips, SessionHost host)
+	boolean fill(TextInputLayout field, SessionHost host)
 	{
-		chips.removeAllViews();
-		if (host == null || host.getBookmark() == null)
+		final AutoCompleteTextView menu = (AutoCompleteTextView)field.getEditText();
+		if (menu == null || host == null || host.getBookmark() == null)
 		{
-			chips.setVisibility(View.GONE);
+			field.setVisibility(View.GONE);
 			return false;
 		}
-		chips.setVisibility(View.VISIBLE);
+		field.setVisibility(View.VISIBLE);
 		final ConnectionPrefs prefs = SessionBarSettings.of(activity, host);
 		final RemoteScale now = prefs.getRemoteScale();
 		final int dpi = densityDpi();
@@ -70,7 +71,9 @@ final class RemoteScaleSwitch
 		    activity.getResources().getStringArray(R.array.captantan_remote_scale_entries);
 		final String[] values =
 		    activity.getResources().getStringArray(R.array.captantan_remote_scale_values);
-		final LayoutInflater inflater = LayoutInflater.from(chips.getContext());
+		final java.util.List<String> labels = new java.util.ArrayList<>();
+		final java.util.List<RemoteScale> scales = new java.util.ArrayList<>();
+		String current = null;
 		for (int i = 0; i < values.length && i < entries.length; i++)
 		{
 			final RemoteScale scale = ConnectionPrefs.REMOTE_SCALE.parse(values[i]);
@@ -89,20 +92,20 @@ final class RemoteScaleSwitch
 			}
 			else
 				label = entries[i];
-			final Chip chip = (Chip)inflater.inflate(R.layout.captantan_scale_chip, chips, false);
-			chip.setId(View.generateViewId());
-			chip.setText(label);
-			chip.setTag(scale);
-			chips.addView(chip);
+			labels.add(label.toString());
+			scales.add(scale);
 			if (scale == now)
-				chips.check(chip.getId());
+				current = label.toString();
 		}
-		chips.setOnCheckedStateChangeListener((group, checked) -> {
-			if (checked.isEmpty())
+		if (menu instanceof MaterialAutoCompleteTextView)
+			((MaterialAutoCompleteTextView)menu).setSimpleItems(labels.toArray(new String[0]));
+		menu.setText(current != null ? current : "", false);
+		final RemoteScale[] shown = { now };
+		menu.setOnItemClickListener((parent, view, position, id) -> {
+			if (position < 0 || position >= scales.size() || scales.get(position) == shown[0])
 				return;
-			final View chip = group.findViewById(checked.get(0));
-			if (chip != null && chip.getTag() instanceof RemoteScale)
-				choose(host, (RemoteScale)chip.getTag());
+			shown[0] = scales.get(position);
+			choose(host, shown[0]);
 		});
 		return true;
 	}

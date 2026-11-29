@@ -255,6 +255,13 @@ jobs:
             echo "::warning::aapt (v1) not found; the Theme.Main check needs its --values dump and was skipped"
           fi
           grep -qaF 'Lcom/google/android/material/dialog/MaterialAlertDialogBuilder;' "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks Material's MaterialAlertDialogBuilder"
+          # 7.2b: Material 1.14.0's light dynamic theme takes the "on container" colours from its
+          # fixed baseline palette (purple); the fork's light v31 theme puts the dynamic ones back,
+          # and its night v31 theme keeps Material's dark one.
+          for r in on_primary_container on_secondary_container on_tertiary_container; do
+            grep -qF "@color/m3_sys_color_dynamic_light_$r" aFreeRDP/src/main/res/values-v31/captantan_theme.xml || fail "values-v31/captantan_theme.xml no longer sets the dynamic $r (Material's light dynamic theme has a fixed purple there)"
+          done
+          [ -f aFreeRDP/src/main/res/values-night-v31/captantan_theme.xml ] || fail "values-night-v31/captantan_theme.xml is missing: the light fix of values-v31 would apply in dark"
           # Session host (roadmap 2.1): sessions belong to the process, and a session launch reuses
           # the one session window (singleTop) instead of making a task per launch. A merge that
           # brings documentLaunchMode back would silently undo that.
@@ -371,7 +378,7 @@ jobs:
           # screen edits by name (permanent once released), and the log strings.
           grep -qaF "Lcom/freerdp/freerdpcore/captantan/KeyCaptureController;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/KeyCaptureController"
           grep -qF '"android.permission.CAPTURE_KEYBOARD"' "$RUNNER_TEMP/manifest-rel.txt" || fail "the merged manifest lacks the permission CAPTURE_KEYBOARD"
-          for r in id/captantan_bar_capture id/captantan_bar_settings_capture drawable/captantan_ic_key_capture drawable/captantan_ic_key_capture_off string/captantan_key_capture layout/captantan_scale_chip id/captantan_bar_zoom_reset; do
+          for r in id/captantan_bar_capture id/captantan_bar_settings_capture drawable/captantan_ic_key_capture drawable/captantan_ic_key_capture_off string/captantan_key_capture id/captantan_bar_zoom_reset; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           for k in setKeyboardCaptureEnabled hasKeyboardCapture key_capture 'key capture ' ' mechanism ' android.permission.CAPTURE_KEYBOARD; do
@@ -466,6 +473,52 @@ jobs:
           done
           grep -qF -- 'gfx: channel ready' "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string 'gfx: channel ready' (the stats gate on the GFX mux, 6.2)"
           echo "external displays: classes, menu strings, launch display key, extras, bounds format, density rebuild, stats gate and log strings present"
+          # Restyle of upstream's screens (roadmap 7.2b): the connection list's Material frame
+          # (search bar, search view, running card, empty state, rows) and the row menu, with the
+          # hooks in upstream's files that reach them.
+          for c in ConnectionList ConnectionRows ConnectionMenu MaterialMenu; do
+            grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
+          done
+          for r in layout/captantan_connection_list layout/captantan_list_running layout/captantan_list_section layout/captantan_list_empty layout/captantan_menu_item layout/captantan_list_more id/captantan_list_search_bar id/captantan_list_search_view id/captantan_list_results id/captantan_list_add drawable/captantan_ic_connect drawable/captantan_ic_edit drawable/captantan_ic_share drawable/captantan_ic_delete drawable/captantan_ic_display string/captantan_list_search_hint string/captantan_list_delete_title string/captantan_list_empty_title; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          for k in 'list: Material frame installed' 'list: quick connect from the search field' 'list: bookmark '; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the connection list (7.2b)"
+          done
+          SRC=freeRDPCore/src/main/java/com/freerdp/freerdpcore
+          grep -qF 'captantan.ConnectionMenu.prepare(popup, anchor, refStr)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter no longer hands its row menu to captantan/ConnectionMenu"
+          grep -qF 'captantan.ConnectionMenu.show(popup, anchor)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter shows its row menu itself again, not as captantan/MaterialMenu"
+          grep -qF 'captantan.HomeSessions.attach(this, binding.getRoot())' "$SRC/presentation/HomeActivity.java" || fail "HomeActivity no longer calls captantan/HomeSessions.attach (the list's frame)"
+          for id in recyclerViewBookmarks bookmark_icon1 bookmark_icon2 bookmark_text1 bookmark_text2; do
+            grep -rqF "@+id/$id" freeRDPCore/src/main/res/layout/home.xml freeRDPCore/src/main/res/layout/bookmark_list_item.xml || fail "upstream's list layouts lost the id $id that captantan/ConnectionList and ConnectionRows restyle"
+          done
+          echo "connection list: classes, layouts, icons, strings, log strings, hooks and upstream ids present"
+          # The touch pointer's and the extended keyboard's fixed colours, overridden in the app
+          # module with theme colours for light and dark (7.2b): each override is a file in both
+          # configurations, where upstream's were values.
+          unzip -l "$REL" | awk '{print $4}' > "$RUNNER_TEMP/release-files.txt"
+          for c in tp_button_bg tp_icon tp_accent tp_on_accent tp_close kbd_bar_bg kbd_panel_bg kbd_key_bg kbd_key_chrome kbd_key_chrome_text kbd_key_on kbd_text kbd_led_off kbd_led_on kbd_led_locked; do
+            n=$(grep -cE "^res/color[^/]*/$c\.xml\$" "$RUNNER_TEMP/release-files.txt" || true)
+            [ "$n" -ge 2 ] || fail "the theme override of @color/$c is not in both configurations of the APK ($n found)"
+          done
+          echo "touch pointer and extended keyboard: theme colours in light and dark"
+          # The rest of 7.2b: preference screens (theme overlay, switches, rounded groups), the
+          # editor's credentials in one dialog, the About/help/notices pages in theme colours, the
+          # connecting dialog in Material form; and the hooks in upstream's files that reach them.
+          for c in SettingsStyle CredentialsDialog ThemedPages; do
+            grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
+          done
+          for r in style/ThemeOverlay.Captantan.Preference layout/captantan_preference_checkbox layout/captantan_preference_switch layout/captantan_credentials_dialog id/captantan_credentials_password; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          grep -qF '<item name="preferenceTheme">@style/ThemeOverlay.Captantan.Preference</item>' aFreeRDP/src/main/res/values/captantan_theme.xml || fail "Theme.Captantan no longer names the fork's preference theme"
+          grep -qF 'captantan.SettingsStyle.install(this)' "$SRC/application/GlobalApp.java" || fail "GlobalApp no longer installs captantan/SettingsStyle"
+          grep -qF 'captantan.ThemedPages.attach(mWebView)' "$SRC/presentation/AboutActivity.java" || fail "AboutActivity no longer attaches captantan/ThemedPages"
+          grep -qF 'captantan.ThemedPages.style(this, html)' "$SRC/presentation/AboutActivity.java" || fail "AboutActivity no longer styles its page with captantan/ThemedPages"
+          grep -qF 'captantan.ThemedPages.attach(mWebView)' "$SRC/presentation/HelpActivity.java" || fail "HelpActivity no longer attaches captantan/ThemedPages"
+          grep -qF 'import androidx.appcompat.app.AlertDialog; // captantan fork' "$SRC/presentation/SessionDialogs.java" || fail "SessionDialogs is back on android.app.AlertDialog"
+          if grep -q 'new AlertDialog.Builder' "$SRC/presentation/SessionDialogs.java"; then fail "SessionDialogs builds a dialog without MaterialAlertDialogBuilder"; fi
+          echo "settings, credentials dialog, themed pages, connecting dialog: classes, resources and hooks present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

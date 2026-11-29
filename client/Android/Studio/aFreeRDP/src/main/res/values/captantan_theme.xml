@@ -76,6 +76,9 @@
         <!-- AppCompat alert dialogs (upstream's, and those of the preference screens) with the
              shape and colour of Material 3 dialogs, like the fork's MaterialAlertDialogBuilder ones. -->
         <item name="alertDialogTheme">@style/ThemeOverlay.Captantan.Dialog.Alert</item>
+        <!-- 7.2b: preference screens in Material 3 form (freeRDPCore's
+             values/captantan_preference_styles.xml). -->
+        <item name="preferenceTheme">@style/ThemeOverlay.Captantan.Preference</item>
     </style>
 
     <style name="Widget.Captantan.ActionBar" parent="Widget.Material3.Light.ActionBar.Solid">

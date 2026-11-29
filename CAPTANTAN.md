@@ -71,8 +71,9 @@ own screens to match).
 - **Preference screens:** an AndroidX `PreferenceFragmentCompat` with its XML in `res/xml/`, inside an
   activity on `Theme.Main`, as `ConnectionOptionsFragment` is. Use the library's own preferences
   (`SwitchPreferenceCompat`, `ListPreference`, `SeekBarPreference`, ...) and no custom preference
-  layouts; they take their colours and type from the theme. Material has no preference theme of its own;
-  whether the screens get Material list styling is a 7.2b decision.
+  layouts; they take their colours and type from the theme. Since 7.2b the theme's `preferenceTheme`
+  (`captantan_preference_styles.xml`) makes switches and type Material 3, and `captantan/SettingsStyle`
+  draws each category as a rounded group, for every preference screen without further code.
 - **Edge to edge.** With target SDK 37 every window is edge to edge on Android 15 and later: the system
   bars are transparent and the window draws behind them, and the bar colours in the theme only apply on
   Android 10 to 14. On a screen with the action bar, AppCompat keeps the action bar below the status bar
@@ -88,6 +89,11 @@ own screens to match).
   app's own "Theme" setting under Settings) and with any wallpaper: on Android 12 and later the colours
   come from the wallpaper, on Android 10 and 11 from the fallback scheme. Check a new screen on a device in
   both modes. Nothing in the app may assume a particular hue.
+- **Lists, settings and menus** (7.2b): items in rounded groups on the page tone
+  (`ConnectionRows.pageColor` / `elementColor`), large corners at a group's ends and small ones
+  between, 2 dp apart, at most 720 dp wide and centred; a menu is `captantan/MaterialMenu`, not
+  AppCompat's `PopupMenu.show()` (build the items in a `PopupMenu` or any `Menu`, then
+  `MaterialMenu.show(anchor, menu)`).
 - **Over a session window**, fork UI is a dialog or a bottom sheet (as the session switcher): it takes
   input focus, so held physical keys are released on the session and nothing is typed into it behind
   the sheet. Dismiss it before something that may show a session's prompt (a switch, an attach).
@@ -2843,6 +2849,158 @@ between displays does to it, and what each display remembers.
     mirrored external display (this one extends only); a second external display; desktop windowing
     turned off and on with sessions live (the external display has freeform only); a window recreated
     by the system on a move (none was: the activity handles the change).
+
+**Restyle of upstream's screens** (package 7.2b)
+
+Upstream's screens in the same Material 3 Expressive form as the fork's, so that the app reads as one.
+Nothing any screen stores changed: the same bookmark fields, preference keys and `ConnectionPrefs` keys
+are read and written, and every function a screen had is still there. Material Components stays at
+1.14.0: it is the newest release (Google Maven, 2026-11-28), and the Views library is in maintenance
+mode since Google I/O 2026 (new work is in Compose).
+
+- **Connection list** (`HomeActivity`). `captantan/ConnectionList.java` (new), installed by the
+  existing `HomeSessions.attach` hook, builds a frame around upstream's views
+  (`res/layout/captantan_connection_list.xml`): upstream's RecyclerView is moved into it and the action
+  bar is hidden.
+  - **Top bar:** a Material search bar. Its menu is upstream's `home_menu` without Search and New:
+    Settings in the bar, Help and About behind a "more" button in the fork's menu; every item goes to
+    upstream's `onOptionsItemSelected`.
+  - **Search and quick connect:** a tap opens Material's search view; the text goes to upstream's
+    `HomeViewModel.loadBookmarks` and the results are upstream's rows (its "Connect to" row, history,
+    matches). Enter or Go taps the "Connect to" row of what was typed. A tap on a result is upstream's
+    tap; upstream then clears its query and the view closes; closing the view clears the search. A
+    search open over a recreation is opened again (the query is in upstream's view model).
+    `SessionLauncher.showConnectionList(..., true)` opens it (was the action bar's search field).
+  - **Rows:** `captantan/ConnectionRows.java` (new) wraps upstream's `BookmarkListAdapter`; upstream
+    still inflates and binds `bookmark_list_item.xml`, and the wrapper then gives the row its form: a
+    two-line list item (tonal icon circle, `TitleMedium` name, `BodyMedium` host), a 48 dp options
+    button that keyboard focus reaches (upstream made it unfocusable), one rounded group (large corners
+    at its ends, 4 dp between, 2 dp apart), state layers for hover, press and focus and a focus ring.
+    Right click and the context-menu key open the row's menu. The icon says what the row is: secondary
+    container, primary for a live session, error while it waits for an answer, primary container for
+    the "Connect to" row. `HomeSessions.mark` now only sets the second line.
+  - **Running sessions:** a "Running" card at the top (the switcher on a tap; error colours while a
+    session waits) with section labels, instead of 2.2's floating button.
+  - **New connection:** an extended floating action button (upstream's New), shrinking while the list
+    scrolls down. **Empty state** when nothing is saved, with "Connect once" (the search).
+  - **Width:** at most 720 dp, centred; the list scrolls behind the navigation bar.
+  - **Row menu:** `captantan/ConnectionMenu.java` (new). Upstream's `showBookmarkMenu` calls
+    `ConnectionMenu.prepare` (the 6.2 line, which called `OpenOnMenu.addTo`; it still does) and
+    `ConnectionMenu.show` instead of `popup.show()`: icons, "Open on", and **Delete asks first**
+    (the owner's choice; upstream deleted on the tap), then calls upstream's
+    `HomeViewModel.deleteBookmark`, as upstream's handler did.
+- **Menus.** `captantan/MaterialMenu.java` (new) draws any `Menu` as a Material 3 Expressive menu: a
+  panel with large corners on `colorSurfaceContainer`, 48 dp rows with their icons, a rounded state
+  layer, a chevron on a submenu, destructive items in the error colour. A choice runs through
+  `MenuBuilder.performItemAction`, so the item's own listener and then the `PopupMenu`'s listener run
+  as before. A menu is as wide as its widest row, within Material's 112 to 280 dp. Used by the row
+  menu, the search bar's "more" and the tab menu. AppCompat's popup menu in
+  Material 1.14's style (small corners, plain rows) looked older than the rest.
+- **Preference screens** (bookmark editor and sub-screens, app settings, RDP options). No preference
+  XML, fragment or key is edited.
+  - `freeRDPCore/src/main/res/values/captantan_preference_styles.xml` (new), named by
+    `Theme.Captantan` as its `preferenceTheme`: checkboxes and switches are Material 3 switches
+    (`layout/captantan_preference_checkbox.xml` under `android:id/checkbox`,
+    `captantan_preference_switch.xml` under `switchWidget`), `BodyLarge` titles, `BodyMedium`
+    summaries, `TitleSmall` category titles in the primary colour, no empty icon space.
+  - `captantan/SettingsStyle.java` (new), installed from `GlobalApp.onCreate` (one marked line):
+    every `PreferenceFragmentCompat` of every activity gets the list's page tone, no dividers, each
+    category's preferences as one rounded group (a wrapper around `PreferenceGroupAdapter`, which also
+    implements its position callback), at most 720 dp wide; the window and action bar take the page
+    tone.
+  - **Credentials in one dialog** (the owner's feedback): `captantan/CredentialsDialog.java` (new),
+    hooked by `BookmarkEditor` on the editor's main screen: "Credentials" opens one Material dialog
+    with user name, password (masked, the eye icon) and domain instead of upstream's
+    `CredentialsFragment` with a dialog per field. Same three keys; only changed values count as a
+    change; a tap outside does nothing; a recreation keeps what was typed. Upstream's screen is kept,
+    unreached.
+  - **Save** in the editor's top bar is the word "Save", not a floppy icon (`BookmarkEditor`, a
+    `MenuProvider` on upstream's item).
+  - **What Save and Back do (the owner's feedback, checked in the code):** Save, on any editor
+    screen, stores the whole bookmark (every sub-screen and the RDP options) and closes the editor;
+    Back on a sub-screen goes to the main screen and keeps the edits; Back on the main screen asks
+    "save?" when something changed. The lost edits the owner saw were the tap-outside bug that pull
+    request 18 fixed (Save tapped with a field's dialog open cancelled the dialog). Unchanged here.
+- **About, help and notices pages.** `captantan/ThemedPages.java` (new) adds a style sheet made from
+  the theme's colours to each page as it loads, so they follow light, dark and dynamic colour (page
+  in `colorSurface`, upstream's dark heading bars as rounded secondary containers, licence texts as
+  rounded blocks that wrap, links in the primary colour, the system font). `AboutActivity` styles the
+  page it builds and attaches the web view (two marked lines), `HelpActivity` attaches its web view
+  (one); the HTML files are not edited. The help pages still show upstream's floating toolbar, which
+  the fork hides since 4.1: out of date, only recoloured.
+- **Connecting dialog.** `SessionDialogs.java` (upstream) uses `MaterialAlertDialogBuilder`
+  (`androidx.appcompat.app.AlertDialog`) and a Material circular indicator (six marked lines). Only
+  its connecting dialog is still reached; the session's prompts are the fork's since 2.1.
+- **Touch pointer and extended keyboard colours.** `aFreeRDP/src/main/res/color{,-night}/tp_*.xml`
+  and `kbd_*.xml` (new) override upstream's fixed colours (with a dark set) with colour state lists of
+  theme attributes, in both configurations. `tp_shadow`, `tp_leader` and `kbd_ripple` stay upstream's.
+  `floating_toolbar.xml` (#757575) is left: the toolbar is not shown since 4.1.
+- **Session bar sheet.** The remote scale is a Material exposed dropdown (`RemoteScaleSwitch`), not a
+  row of chips (the owner found them too big); `layout/captantan_scale_chip.xml` is gone. In a desktop
+  window the sheet no longer shows the mode, full-screen, edge and opacity controls (they apply
+  outside desktop windows only); its note says so.
+- **Tab menu:** the fork's Material menu with icons.
+- **Statistics panel:** words and units in `captantan_strings.xml` (`captantan_stats_*`), numbers in
+  the user's locale (the owner wants it translatable). Codec, protocol and decoder names and the log
+  lines are unchanged.
+- **Session launcher (from the 6.2 review):** a "this window" launch for a display whose session
+  window cannot be brought to the front (`bringToFront` false) is no longer handed to that window,
+  where it happened out of sight: a new session window opens for the display (`launch not handed to
+  w<n>: its task could not be brought to the front`, WARN).
+- **Material 1.14.0 bug, worked around in the theme:** its light
+  `Theme.Material3Expressive.DynamicColors.Light` takes `colorOnPrimaryContainer`,
+  `colorOnSecondaryContainer` and `colorOnTertiaryContainer` from its fixed baseline palette
+  (`m3_ref_palette_primary30`, a purple) instead of the dynamic one, so text and icons on those
+  containers were purple whatever the wallpaper (the phone's grey palette: purple on dark grey).
+  `aFreeRDP/src/main/res/values-v31/captantan_theme.xml` sets the dynamic ones (the system's tokens on
+  Android 14 and later); `values-night-v31/captantan_theme.xml` (new) keeps Material's dark theme,
+  which is right. **Check again when Material is updated**; the compile check asserts the override.
+- **Device runs** (2026-11-28 and 29, the tablet (API 37, desktop windowing, touchpad and keyboard,
+  the external display over USB-C) and the phone (foldable, monochrome system colours); the owner
+  operated both; the GNOME and Windows hosts; five test builds; the table is in the pull request):
+  - **Iterations:** the list on the tablet looked right at once. Found on the phone: purple text and
+    icons on the containers (the Material bug above). Then: the three-dot menus looked older than the
+    rest (now `MaterialMenu`); the menus were all 112 dp wide (a label sized by weight measures as
+    nothing); still "Conn…" (the list adds its selector's insets to its own padding, now counted);
+    Delete moved last in the row menu.
+  - **Final build** (`c94916796`): the owner ran every check and found nothing wrong: each restyled
+    screen in light and dark with dynamic colour on both devices; the phone folded and unfolded; the
+    tablet in a full window and in a narrow and a wide desktop window, with touch, mouse and keyboard;
+    a bookmark added, edited (stored values unchanged), shared and deleted (Delete asks first); a
+    connection from the list in each "Open new connections" setting; in a session the sheet's scale
+    dropdown and its hidden controls, the statistics, the touch pointer and extended keyboard colours,
+    the connecting dialog; the external display (the list moved across, "Open on", a "this window"
+    launch with an ejected window). The fork's log lines recorded during the runs (`captantan.*`) had
+    no warning or error.
+  - **Not run:** a second language (the statistics strings are in resources, but nothing is
+    translated yet); the log of the final build's external-display run was not recorded (the tablet's
+    wireless debugging had dropped), so the 6.2 "this window" fix is confirmed by the owner's eye, not
+    by its `launch handed to` line.
+
+**Upstream files edited** (each line marked `captantan fork`), and how to merge them:
+
+| File | Edit | At a merge |
+|---|---|---|
+| `utils/BookmarkListAdapter.java` | `ConnectionMenu.prepare(...)` (was 6.2's `OpenOnMenu.addTo`), `ConnectionMenu.show(popup, anchor)` instead of `popup.show()` | keep both; if upstream changes the menu's ids, `ConnectionMenu` and `OpenOnMenu` follow |
+| `application/GlobalApp.java` | `SettingsStyle.install(this)` | keep |
+| `presentation/AboutActivity.java` | `ThemedPages.attach(mWebView)`; `ThemedPages.style(this, html)` in `loadDataWithBaseURL` | keep; a new page loaded another way needs the same |
+| `presentation/HelpActivity.java` | `ThemedPages.attach(mWebView)` | keep |
+| `presentation/SessionDialogs.java` | AppCompat `AlertDialog` import, `MaterialAlertDialogBuilder` ×4, `CircularProgressIndicator` | keep; a new dialog there uses the builder too |
+
+**Bypassed, not edited** (a change upstream makes there may not show; look at each at a merge):
+`home.xml` (frame added in code; its root must stay a `RelativeLayout` with `recyclerViewBookmarks`),
+`bookmark_list_item.xml` (restyled in code by id: `bookmark_icon1`, `bookmark_icon2`,
+`bookmark_text1`, `bookmark_text2`), `home_menu.xml` (shown in the search bar, not the action bar),
+`HomeActivity`'s search field (hidden with the action bar; its query handling still runs),
+`CredentialsFragment` and `credentials_settings.xml` (not opened), the colour values `tp_*`/`kbd_*`
+(overridden), every preference XML (styled by theme and `SettingsStyle`). The compile check asserts
+the hooks, the upstream ids the restyle uses and the theme overrides.
+
+**UI conventions added by 7.2b** (see "UI conventions"): lists and settings are rounded groups on the
+page tone (`ConnectionRows.pageColor` / `elementColor`: light `colorSurfaceContainer` with elements
+`colorSurfaceContainerLowest`, dark `colorSurface` with `colorSurfaceContainerHigh`), large corners
+(`shapeCornerSizeLargeIncreased`) at a group's ends and small ones (`shapeCornerSizeExtraSmall`)
+between, 2 dp apart; at most 720 dp wide; menus through `MaterialMenu`.
 
 ## Package and version scheme
 

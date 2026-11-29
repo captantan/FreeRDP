@@ -910,9 +910,15 @@ final class SessionTabStrip implements SessionRegistry.Listener
 			final PopupMenu m = new PopupMenu(activity, view);
 			final int eject = 1, disconnect = 2;
 			// Ejecting a window's only tab would only move the window.
+			// 7.2b: Material 3 menu items with their icons, as the connection list's menu
+			m.setForceShowIcon(true);
 			if (order.size() > 1)
-				m.getMenu().add(Menu.NONE, eject, 1, R.string.captantan_switcher_open_new_window);
-			m.getMenu().add(Menu.NONE, disconnect, 2, R.string.captantan_switcher_disconnect);
+				m.getMenu()
+				    .add(Menu.NONE, eject, 1, R.string.captantan_switcher_open_new_window)
+				    .setIcon(R.drawable.captantan_ic_open_in_new_window);
+			m.getMenu()
+			    .add(Menu.NONE, disconnect, 2, R.string.captantan_switcher_disconnect)
+			    .setIcon(R.drawable.captantan_ic_disconnect);
 			m.setOnMenuItemClickListener(item -> {
 				if (item.getItemId() == eject)
 				{
@@ -926,7 +932,7 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				}
 				return true;
 			});
-			m.show();
+			MaterialMenu.show(view, m.getMenu(), disconnect); // 7.2b: the Material 3 menu
 			return true;
 		}
 	}

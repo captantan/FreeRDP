@@ -168,8 +168,8 @@ public class BookmarkListAdapter extends RecyclerView.Adapter<BookmarkListAdapte
 	{
 		PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
 		popup.inflate(R.menu.bookmark_context_menu);
-		// captantan fork: "Open on" and a display, with an external display (roadmap 6.2)
-		com.freerdp.freerdpcore.captantan.OpenOnMenu.addTo(popup.getMenu(), anchor, refStr);
+		// captantan fork: Material 3 menu, "Open on" a display (6.2), Delete asks first (7.2b)
+		com.freerdp.freerdpcore.captantan.ConnectionMenu.prepare(popup, anchor, refStr);
 		popup.setOnMenuItemClickListener(item -> {
 			int itemId = item.getItemId();
 			if (itemId == R.id.bookmark_connect)
@@ -201,7 +201,7 @@ public class BookmarkListAdapter extends RecyclerView.Adapter<BookmarkListAdapte
 			}
 			return false;
 		});
-		popup.show();
+		com.freerdp.freerdpcore.captantan.ConnectionMenu.show(popup, anchor); // captantan fork: Material 3 menu (7.2b)
 	}
 
 	static class ViewHolder extends RecyclerView.ViewHolder

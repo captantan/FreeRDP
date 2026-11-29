@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: AndroidX preference screens in Material 3 form (roadmap 7.2b). The app's
+     theme (aFreeRDP's Theme.Captantan) names ThemeOverlay.Captantan.Preference as its
+     preferenceTheme, so every preference screen gets it: the bookmark editor and its sub-screens,
+     the app settings, the fork's RDP options. No upstream preference XML is edited.
+     - Checkboxes and switches are Material 3 switches (the widget layouts below; a CheckBox
+       preference finds any Checkable under android:id/checkbox, a switch preference a SwitchCompat,
+       which MaterialSwitch is, under switchWidget).
+     - Titles in the body-large style, summaries in body-medium, category titles in title-small
+       in the primary colour.
+     - No space is kept for icons a preference does not have, so text lines up with the category.
+     The rounded groups and the page colour are captantan/SettingsStyle.java. -->
+<resources>
+
+    <style name="ThemeOverlay.Captantan.Preference" parent="PreferenceThemeOverlay">
+        <item name="preferenceCategoryTitleTextAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="preferenceCategoryTitleTextColor">?attr/colorPrimary</item>
+        <item name="android:textAppearanceListItem">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textAppearanceListItemSecondary">?attr/textAppearanceBodyMedium</item>
+        <item name="preferenceStyle">@style/Preference.Captantan</item>
+        <item name="preferenceScreenStyle">@style/Preference.Captantan.Screen</item>
+        <item name="preferenceCategoryStyle">@style/Preference.Captantan.Category</item>
+        <item name="checkBoxPreferenceStyle">@style/Preference.Captantan.CheckBox</item>
+        <item name="switchPreferenceCompatStyle">@style/Preference.Captantan.Switch</item>
+        <item name="dialogPreferenceStyle">@style/Preference.Captantan.Dialog</item>
+        <item name="editTextPreferenceStyle">@style/Preference.Captantan.EditText</item>
+        <item name="dropdownPreferenceStyle">@style/Preference.Captantan.DropDown</item>
+        <item name="seekBarPreferenceStyle">@style/Preference.Captantan.SeekBar</item>
+    </style>
+
+    <style name="Preference.Captantan" parent="Preference.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.Screen" parent="Preference.PreferenceScreen.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.Category" parent="Preference.Category.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.CheckBox" parent="Preference.CheckBoxPreference.Material">
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:widgetLayout">@layout/captantan_preference_checkbox</item>
+    </style>
+
+    <style name="Preference.Captantan.Switch" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="iconSpaceReserved">false</item>
+        <item name="android:widgetLayout">@layout/captantan_preference_switch</item>
+    </style>
+
+    <style name="Preference.Captantan.Dialog" parent="Preference.DialogPreference.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.EditText" parent="Preference.DialogPreference.EditTextPreference.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.DropDown" parent="Preference.DropDown.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Preference.Captantan.SeekBar" parent="Preference.SeekBarPreference.Material">
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+</resources>

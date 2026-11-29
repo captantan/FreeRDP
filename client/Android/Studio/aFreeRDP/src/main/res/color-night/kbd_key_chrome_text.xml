@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork (roadmap 7.2b): overrides freeRDPCore's @color/kbd_key_chrome_text (the text on the extended keyboard's special keys), a fixed colour of
+     upstream's, with the theme's ?attr/colorOnPrimary, so it follows light, dark and dynamic colour. The
+     library's values and values-night are not edited; both configurations are overridden here. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/colorOnPrimary" />
+</selector>

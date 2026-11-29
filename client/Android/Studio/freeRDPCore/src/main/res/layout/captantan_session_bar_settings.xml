@@ -18,6 +18,7 @@
         android:paddingRight="24dp">
 
         <TextView
+            android:id="@+id/captantan_bar_settings_mode_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/captantan_bar_mode"
@@ -110,6 +111,7 @@
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <TextView
+            android:id="@+id/captantan_bar_settings_opacity_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -126,7 +128,8 @@
             android:valueTo="100" />
 
         <!-- roadmap 4.2's remote scale menu, here since 5.2 (captantan/RemoteScaleSwitch fills
-             the chips; a link's scale is its own: then only the note shows) -->
+             it; a dropdown since 7.2b, it was a row of chips; a link's scale is its own: then
+             only the note shows) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -134,13 +137,19 @@
             android:text="@string/captantan_bar_scale"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
 
-        <com.google.android.material.chip.ChipGroup
+        <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/captantan_bar_settings_scale"
+            style="?attr/textInputOutlinedExposedDropdownMenuStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            app:selectionRequired="true"
-            app:singleSelection="true" />
+            android:layout_marginTop="8dp">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/captantan_bar_scale"
+                android:inputType="none" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
             android:id="@+id/captantan_bar_settings_scale_link"

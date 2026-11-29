@@ -16,6 +16,9 @@
 // - Save on an incomplete bookmark no longer offers to discard it. Upstream showed "Cancel without
 //   saving?" whose most prominent button, "Cancel", closed the editor and dropped every change.
 //   Save now only says what is missing and leaves the editor open; Back keeps upstream's question.
+// - (7.2b) Save is the word "Save" in the top bar, not a floppy-disk icon.
+// - (7.2b) "Credentials" opens one dialog with the three fields (captantan/CredentialsDialog)
+//   instead of upstream's screen with a dialog per field.
 
 package com.freerdp.freerdpcore.captantan;
 
@@ -24,9 +27,13 @@ import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.MenuProvider;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
@@ -52,7 +59,34 @@ public final class BookmarkEditor
 	{
 		activity.getSupportFragmentManager().registerFragmentLifecycleCallbacks(new Callbacks(),
 		                                                                        true);
+		activity.addMenuProvider(SAVE_AS_TEXT, activity);
 	}
+
+	/**
+	 * 7.2b: upstream's Save is a floppy-disk icon; a Material top app bar names such an action in
+	 * words. The item, its id and its handler are upstream's.
+	 */
+	private static final MenuProvider SAVE_AS_TEXT = new MenuProvider() {
+		@Override public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater)
+		{
+		}
+
+		@Override public void onPrepareMenu(@NonNull Menu menu)
+		{
+			final MenuItem save = menu.findItem(R.id.action_save);
+			if (save != null)
+			{
+				save.setIcon(null);
+				save.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS |
+				                     MenuItem.SHOW_AS_ACTION_WITH_TEXT);
+			}
+		}
+
+		@Override public boolean onMenuItemSelected(@NonNull MenuItem item)
+		{
+			return false;
+		}
+	};
 
 	/** Save was pressed but the bookmark lacks a label, host or port: say so, keep editing. */
 	public static void showIncomplete(Context context)
@@ -94,7 +128,10 @@ public final class BookmarkEditor
 		{
 			// Runs after Fragment.onCreate, where PreferenceFragmentCompat inflates its screen.
 			if (f instanceof PreferenceFragmentCompat)
+			{
 				maskPasswords((PreferenceFragmentCompat)f);
+				CredentialsDialog.hook((PreferenceFragmentCompat)f); // 7.2b: one dialog
+			}
 		}
 
 		@Override public void onFragmentStarted(@NonNull FragmentManager fm, @NonNull Fragment f)

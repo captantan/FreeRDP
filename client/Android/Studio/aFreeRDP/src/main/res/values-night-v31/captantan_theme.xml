@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: the dark dynamic colour theme on Android 12 and later, as Material makes it.
+     Without this, the light fix in values-v31/captantan_theme.xml would apply in dark too. -->
+<resources>
+
+    <style name="Base.Theme.Captantan" parent="Theme.Material3Expressive.DynamicColors.DayNight" />
+
+</resources>
