@@ -288,9 +288,18 @@ public final class SessionLauncher
 			intent.putExtra(SessionWindow.EXTRA_TAKE, true);
 
 		final boolean desktop = isDesktopWindowing(from);
-		final SessionWindow here = newWindow ? null : sessionWindowOn(display);
+		SessionWindow here = newWindow ? null : sessionWindowOn(display);
+		// 7.2b (from the 6.2 review): a window whose task cannot be brought to the front is not
+		// handed the launch, which would then happen out of sight; a new session window opens.
+		final boolean unreachable = here != null && !bringToFront(here, fromText);
+		if (unreachable)
+		{
+			Log.w(TAG, "launch not handed to " + here.getName() +
+			               ": its task could not be brought to the front");
+			here = null;
+		}
 		final boolean ownTask = !newWindow && here == null &&
-		                        (desktop || display != Displays.idOf(from));
+		                        (unreachable || desktop || display != Displays.idOf(from));
 		Log.i(TAG, "launch from " + fromText + ": " +
 		               (live != null ? live.toString() : "new connection") + " opens in " +
 		               (newWindow  ? "a new window"
@@ -304,8 +313,7 @@ public final class SessionLauncher
 		               Displays.asked(options) + ", session windows " + Displays.windows() + ")");
 		if (here != null)
 		{
-			bringToFront(here, fromText);
-			here.deliver(intent);
+			here.deliver(intent); // brought to the front above
 			return;
 		}
 		if (newWindow)
