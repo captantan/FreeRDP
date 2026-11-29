@@ -14,7 +14,7 @@
 #   the same format arguments (number, order of positions, type, %%), arrays with the same number
 #   of items, plurals with the language's quantity classes; arrays whose items are all @string
 #   references need none (they resolve to the translated strings);
-# - no name is defined twice (two files of one folder fail the resource merge; a name in both
+# - no name is defined twice, no fork translation names a string English no longer has (two files of one folder fail the resource merge; a name in both
 #   modules would shadow one of them), no stored value (translatable="false", the *_values
 #   arrays) is translated in a fork file, and no apostrophe or quote is left unescaped;
 # and that aFreeRDP's res/xml/captantan_locales_config.xml lists exactly English plus the shipped
@@ -122,6 +122,8 @@ for q in shipped:
             for name, (kind, value, translatable) in load(path).items():
                 found.setdefault(name, []).append((module, path, kind, value, fork_file))
                 en = english.get(name)
+                if fork_file and en is None:
+                    error(f"{path}: {name} is not in any English file (renamed or removed upstream or in the fork?): remove it or rename it")
                 if fork_file and en is not None and not en[2]:
                     error(f"{path}: {name} is a stored value (translatable=\"false\" in English) and must not be translated: remove it")
     for name, places in found.items():

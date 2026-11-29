@@ -101,6 +101,11 @@ own screens to match).
   waiting for an answer with the error colours (the switcher's row: `colorErrorContainer` /
   `colorOnErrorContainer`). Words for states and places come from `captantan_state_*` and
   `captantan_where_*`, so the switcher, the list and the notification (2.3) say the same.
+- **Text is in resources, in every shipped language** (8.2). No user-facing text in Java or a layout,
+  menu or preference XML: a `captantan_*` string in `freeRDPCore/src/main/res/values/captantan_strings.xml`,
+  and in the same pull request its translation in each shipped language's
+  `values-<lang>/captantan_strings.xml` (today Italian), in the glossary's words. The compile check
+  fails otherwise. Logs stay English. Leave room: Italian runs about a third longer than English.
 - **Where things go.** Theme-only resources (the theme, its colours) are in the app module
   (`aFreeRDP/src/main/res/values*/captantan_*.xml`). Styles, layouts and drawables that fork code in
   `freeRDPCore` uses go in `freeRDPCore/src/main/res/` under `captantan_*` names, since the library cannot
@@ -3187,6 +3192,122 @@ and a new connection on the desktop. HomeActivity only forwards.
     while a session is shown on the phone; an .rdp file or rdp: link opened from another app (the
     forward to the page and upstream's editor over it).
 
+**Translations** (package 8.2)
+
+The app is in English and Italian. The system's per-app language setting (Settings, Apps, RDP,
+Language, Android 13 and later) offers exactly these two; English is the default.
+
+- **Italian: complete.** Every translatable string of the fork, of upstream and of the app module, and
+  the About page (its licence texts and `captantan_notices.html` stay English, as licence notices
+  are never translated). The help pages stay English for Italian: they describe a toolbar the fork
+  no longer shows and are due to be rewritten or dropped.
+- **Upstream's own partial translations** (`values-de`, `-es`, `-fr`, `-ja`, `-ko`, `-nb-rNO`, `-nl`,
+  `-pt-rBR`, `-sv`, `-zh`, `-zh-rTW`, about half of upstream's strings each) are still in the APK
+  and Android uses them on a device whose system language is one of those: upstream's screens are
+  then partly translated and the fork's text is English. They are not offered in the per-app
+  setting. Spanish (Latin American, inside `values-es`), French and Brazilian Portuguese are
+  planned as a follow-up the owner has not yet confirmed.
+
+**Where the translations are.** Upstream's translation files (`freeRDPCore/src/main/res/values-<lang>/strings.xml`)
+are upstream files and are never edited, so a merge never conflicts on them. The fork's translations
+are new files beside them, one per English source:
+
+| English | Translation |
+|---|---|
+| `freeRDPCore/src/main/res/values/captantan_strings.xml` (the fork) | `freeRDPCore/src/main/res/values-<lang>/captantan_strings.xml` |
+| `freeRDPCore/src/main/res/values/strings.xml` (upstream) | `freeRDPCore/src/main/res/values-<lang>/captantan_upstream_strings.xml`: only the names upstream's `values-<lang>/strings.xml` lacks (for Italian, which upstream does not ship, all of them) |
+| `aFreeRDP/src/main/res/values/strings.xml` (the app's overrides) | `aFreeRDP/src/main/res/values-<lang>/captantan_strings.xml` |
+
+The app module's overrides (`accessibility_keyboard_label`, which names the app) are translated in
+the app module: a library `values-it` entry would win over the app's `values/` one on an Italian
+device. The `*_values` arrays and every `translatable="false"` name are stored values and are never
+translated; arrays whose items are all `@string/` references are not repeated (their items resolve
+to the translated strings). One name in two files of one module and folder is a resource merge
+error, and in both modules one would shadow the other; the check forbids both.
+
+**Italian glossary and wording** (chosen by the owner). Buttons and menu items are short
+imperatives, as Android's Italian has them (Connetti, Disconnetti, Annulla, Salva, Elimina,
+Modifica); setting descriptions are impersonal or noun phrases; "tu" only where a sentence has to
+address the user, never "Lei". Percentages without a space (`175%`). Decimal numbers take the
+comma from the locale (`getString` formats with it), so the statistics panel shows `12,3 MB`.
+Protocol, codec and decoder names, and key names on the keys (Alt+F4, Esc), stay as they are.
+
+| English | Italian |
+|---|---|
+| session | sessione |
+| connection, bookmark (a saved connection) | connessione |
+| connection list | elenco delle connessioni |
+| host, host name | host, nome host |
+| window, desktop window, desktop windowing | finestra, finestra desktop, modalità finestre desktop |
+| tab | scheda |
+| session bar | barra della sessione |
+| session switcher | selettore delle sessioni (its title: Sessioni) |
+| Leave running; running sessions | Lascia attiva; sessioni attive |
+| key capture, system keys | cattura dei tasti, tasti di sistema |
+| trackpad (the input mode) | touchpad; a real one is "touchpad fisico" |
+| touch pointer, direct touch | puntatore touch, tocco diretto |
+| remote scale | scala remota |
+| full screen | schermo intero |
+| overlay, docked (the bar) | sovrapposta, ancorata |
+| external display, this screen | schermo esterno, questo schermo |
+| gateway, RD Gateway | gateway, Gateway Desktop remoto |
+| certificate, fingerprint, trust | certificato, impronta, accetta |
+| settings | impostazioni |
+| remote computer | computer remoto |
+
+**Adding a string.** Every new translatable fork string gets every shipped language in the same pull
+request: the English in `values/captantan_strings.xml`, the translation in each
+`values-<lang>/captantan_strings.xml`, with the same format arguments and, for plurals, the
+language's quantity classes (Italian: `one`, `many`, `other`). The compile check fails with the
+name and the file to add it to. A string upstream adds at a merge goes to
+`values-<lang>/captantan_upstream_strings.xml` the same way.
+
+**Adding a language** `<lang>` (a resource qualifier: `fr`, `pt-rBR`, `b+es+419`):
+1. Create the three files of the table above with every translatable name (for upstream's, only
+   those its `values-<lang>/strings.xml` lacks; a name it already has stays upstream's, even if
+   worded differently; note clear mistakes in the findings, do not override them).
+2. Add the language to `aFreeRDP/src/main/res/xml/captantan_locales_config.xml` (as a BCP 47 tag:
+   `pt-BR`, `es-419`) and its plural classes to `QUANTITIES` in `.github/captantan/check_translations.py`.
+3. Optionally an About page: `aFreeRDP/src/main/assets/<language>_about_page/about.html` and
+   `about_phone.html`, a copy of the English one with the prose translated; `AboutActivity` picks the
+   folder by the language code alone, so one page serves every country of a language.
+4. Run `python3 .github/captantan/check_translations.py` from the repository root (it reads XML
+   only), push, and look at every screen on a device in that language for truncation.
+
+**The per-app language declaration** is a hand-written `aFreeRDP/src/main/res/xml/captantan_locales_config.xml`,
+named by `android:localeConfig` on the app's `<application>` (one marked edit in
+`aFreeRDP/src/main/AndroidManifest.xml`). Not the build plugin's `generateLocaleConfig`: it lists
+every `values-<lang>` of the app and its libraries, so it would offer upstream's partial
+translations. The check asserts that the list is exactly English plus the languages with a
+`freeRDPCore/src/main/res/values-<lang>/captantan_strings.xml`.
+
+**Other text made translatable.** The statistics panel's "RDP security" and "NLA (extended)"
+(`StatsPanel.protocolShown`; the log keeps `ConnectionStats.protocol()`'s English). Left as they
+are: `xml/credentials_settings.xml`'s literal "Credentials" (an upstream screen the fork never
+opens since 7.2b), the fallbacks `codec 0x..`/`protocol 0x..`, and the log, which is English.
+
+**The check** (`.github/captantan/check_translations.py`, the step "Check the translations",
+before the build): for each shipped language, every translatable name of the three English files
+with the same format arguments (number, positions, types, `%%`), arrays with as many items,
+plurals with the language's classes; no name twice; no stored value translated; no name English
+no longer has; no unescaped apostrophe or quote; the locale config exactly the shipped languages
+and named in the manifest. The APK check then asserts the locale config in the merged manifest,
+an `it` locale in the resources and the Italian About page.
+
+**At an upstream merge:**
+- Upstream adds a string: the check names it; translate it into
+  `values-<lang>/captantan_upstream_strings.xml`.
+- Upstream adds a translation the fork already has (a name in its `values-<lang>/strings.xml`
+  that is also in `captantan_upstream_strings.xml`, for example a first `values-it/strings.xml`):
+  the check fails with "defined 2 times". Delete the fork's entry and take upstream's. If
+  upstream's file now covers everything, delete the fork's file.
+- Upstream renames or drops a string: the check fails on the fork's now-unknown name; rename or
+  delete it.
+- Upstream changes `about_page/about.html`: carry the change into `it_about_page/` (prose
+  translated, licence text copied).
+
+**Device results:** to be filled in after the run with the owner.
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -3284,6 +3405,11 @@ compile check runs on the merge.
        code that uses `session` after a post or a callback must allow it to be null.
      - If upstream separates the session from the activity itself, prefer upstream's and move what is
        left of ours onto it.
+   - Translations (package 8.2): upstream's `values-<lang>/strings.xml` merge as they are (never
+     edited). If the step "Check the translations" then fails, follow "At an upstream merge" under
+     "Translations": translate a new upstream string into `captantan_upstream_strings.xml`, delete
+     a fork entry that upstream now translates itself, rename or delete one upstream dropped. Keep
+     `android:localeConfig` on `<application>` in `aFreeRDP/src/main/AndroidManifest.xml`.
    - `freeRDPCore/src/main/AndroidManifest.xml` (session activity): keep `launchMode="singleTop"` and
      no `documentLaunchMode`. The compile check fails if `documentLaunchMode` comes back.
    - `ExternalDisplayManager.java` and `SessionRequestHandlerActivity.java`: keep
@@ -3593,6 +3719,10 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
   (back on the bar), and the strings `setKeyboardCaptureEnabled`, `hasKeyboardCapture`, `key_capture`,
   `key capture ` and ` mechanism ` in the dex (4.2's scale button and icon are no longer asserted: the
   settings sheet's chip row `captantan_bar_settings_scale` is);
+- before the build, the step "Check the translations" (package 8.2,
+  `.github/captantan/check_translations.py`): every shipped language complete, format arguments
+  equal, no name twice, the locale config exactly the shipped languages; in the release APK the
+  locale config in the merged manifest, Italian resources and the Italian About page;
 - test build: package `dev.captantan.freerdp.debug`, label `RDP debug`, the same version, signed with the
   committed public key, and byte-identical native libraries to the release APK.
 
