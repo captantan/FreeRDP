@@ -5,6 +5,18 @@
      DynamicColors themes read the system's dynamic colour resources directly. -->
 <resources>
 
-    <style name="Base.Theme.Captantan" parent="Theme.Material3Expressive.DynamicColors.DayNight" />
+    <!-- 7.2b: Material 1.14.0's Theme.Material3Expressive.DynamicColors.Light sets the four "on
+         container" roles to Material's fixed baseline palette (m3_ref_palette_primary30, a purple,
+         and secondary30, tertiary30, error30) instead of the dynamic ones, so text and icons on a
+         primary or secondary container were purple whatever the wallpaper (on the phone's grey
+         palette, purple on dark grey). The dark theme is right. Light only (values-night-v31
+         keeps Material's dark theme as it is): the dynamic roles, which on Android 14 and later
+         are the system's own colour tokens. The error role stays: Material has no dynamic error
+         palette, its error colours are fixed anyway. Check again when Material is updated. -->
+    <style name="Base.Theme.Captantan" parent="Theme.Material3Expressive.DynamicColors.DayNight">
+        <item name="colorOnPrimaryContainer">@color/m3_sys_color_dynamic_light_on_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/m3_sys_color_dynamic_light_on_secondary_container</item>
+        <item name="colorOnTertiaryContainer">@color/m3_sys_color_dynamic_light_on_tertiary_container</item>
+    </style>
 
 </resources>
