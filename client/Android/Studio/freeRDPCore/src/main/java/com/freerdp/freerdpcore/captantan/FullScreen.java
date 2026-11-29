@@ -33,6 +33,7 @@ import com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity;
  * and the window cannot go back; it was tried and removed.
  * <li>A window in its own full screen stays in it until the button or Back turns it off, even if
  * it leaves desktop windowing meanwhile (so the two rules cannot hand it back and forth).
+ * <li>Package 8.1: a window that shows the connection list (no session) shows the system bars.
  * </ul>
  */
 public final class FullScreen
@@ -44,6 +45,9 @@ public final class FullScreen
 	/** Upstream's "hide status bar" for this window. {@code window} may be null (onCreate). */
 	public static boolean hideStatusBar(Activity activity, SessionWindow window)
 	{
+		// Package 8.1: the connection list is a normal screen, with the system bars.
+		if (showsPage(activity, window))
+			return false;
 		if (window != null && window.isOwnFullScreen())
 			return true;
 		if (SessionLauncher.isDesktopWindowing(activity))
@@ -54,11 +58,26 @@ public final class FullScreen
 	/** Upstream's "hide navigation bar" for this window. {@code window} may be null (onCreate). */
 	public static boolean hideNavigationBar(Activity activity, SessionWindow window)
 	{
+		// Package 8.1: the connection list is a normal screen, with the system bars.
+		if (showsPage(activity, window))
+			return false;
 		if (window != null && window.isOwnFullScreen())
 			return true;
 		if (SessionLauncher.isDesktopWindowing(activity))
 			return false;
 		return ApplicationSettingsActivity.getHideNavigationBar(activity);
+	}
+
+	/**
+	 * Package 8.1: the window shows the connection list, or (onCreate, no window yet) is opened
+	 * for it.
+	 */
+	private static boolean showsPage(Activity activity, SessionWindow window)
+	{
+		if (window != null)
+			return window.isPageShown();
+		return activity.getIntent() != null &&
+		    activity.getIntent().getBooleanExtra(SessionWindow.EXTRA_PAGE, false);
 	}
 
 	/** Full screen: both bars hidden. */

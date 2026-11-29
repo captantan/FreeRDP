@@ -94,4 +94,17 @@
 
     <style name="Theme.Main" parent="Theme.Captantan" />
 
+    <!-- Package 8.1: HomeActivity only forwards to a session window and finishes in onCreate
+         (captantan/HomeSessions.forward), so it draws nothing: no window, no starting window, no
+         animation. windowNoDisplay needs that finish before onResume, which forward always does. -->
+    <style name="Theme.Captantan.Forward" parent="Theme.Main">
+        <item name="android:windowNoDisplay">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
 </resources>

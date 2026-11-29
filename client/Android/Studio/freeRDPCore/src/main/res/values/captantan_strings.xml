@@ -288,6 +288,9 @@
     <!-- Session tabs in a desktop window's caption bar (package 6.1b, captantan/SessionTabStrip) -->
     <string name="captantan_tab_close">Disconnect %1$s</string>
     <string name="captantan_tab_new">New connection</string>
+    <!-- Package 8.1: the tab of a window's connection list (the page), and its close control -->
+    <string name="captantan_tab_page">New connection</string>
+    <string name="captantan_tab_page_close">Close the connection list</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
     <string name="captantan_back_other_tabs">Leave running closes this window; the other sessions in its tabs keep running too.</string>

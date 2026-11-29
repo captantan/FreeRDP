@@ -59,6 +59,9 @@ public class HomeActivity extends AppCompatActivity
 	@Override public void onCreate(Bundle savedInstanceState)
 	{
 		super.onCreate(savedInstanceState);
+		// captantan fork: the list is the session window's page; this only forwards (roadmap 8.1)
+		if (com.freerdp.freerdpcore.captantan.HomeSessions.forward(this))
+			return;
 		binding = HomeBinding.inflate(getLayoutInflater());
 		setContentView(binding.getRoot());
 

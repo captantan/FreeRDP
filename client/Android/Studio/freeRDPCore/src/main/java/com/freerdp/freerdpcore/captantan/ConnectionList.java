@@ -51,6 +51,7 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 
 import com.freerdp.freerdpcore.R;
 import com.freerdp.freerdpcore.domain.BookmarkBase;
+import com.freerdp.freerdpcore.domain.ConnectionReference;
 import com.freerdp.freerdpcore.presentation.BookmarkActivity;
 import com.freerdp.freerdpcore.presentation.HomeViewModel;
 import com.freerdp.freerdpcore.utils.BookmarkListAdapter;
@@ -83,12 +84,40 @@ import java.util.List;
  *
  * Recreation (rotation, a move to another display, a theme change) keeps the search: upstream's view
  * model keeps the query, and the search view is opened again with it.
+ *
+ * <p>Package 8.1: the list is the session window's page for "no session" ({@link ConnectionPage}),
+ * which builds upstream's views itself and is this frame's {@link Host}. HomeActivity, which only
+ * forwards to a session window since 8.1, is the other host ({@link HomeSessions}), kept so that
+ * upstream's screen still works should the forward ever be taken out.
  */
 final class ConnectionList
 {
+	/** What the list needs from the screen it is on. */
+	interface Host
+	{
+		/** An item of the top bar's menu (upstream's home_menu: Settings, Help, About). */
+		boolean onMenuItem(MenuItem item);
+
+		/** The "Running" card: the session switcher. */
+		void openSwitcher();
+
+		/**
+		 * Enter in the search: connect to the typed host, as a tap on upstream's "Connect to"
+		 * row would ({@code connectionReference} is that row's reference).
+		 */
+		void quickConnect(String connectionReference, Runnable tapRow);
+
+		/**
+		 * Whether the list closes its search on Back itself, with a callback on the activity's
+		 * dispatcher (HomeActivity). The session window asks {@link #closeSearch} from its own Back.
+		 */
+		boolean ownBack();
+	}
+
 	private static final String TAG = SessionRegistry.TAG;
 
 	private final AppCompatActivity activity;
+	private final Host host;
 	private final HomeViewModel model;
 	private final RecyclerView list;
 	private final RecyclerView results;
@@ -105,12 +134,17 @@ final class ConnectionList
 	private boolean syncing;
 	/** Enter was pressed before the results for the typed text arrived. */
 	private boolean goPending;
+	/** The view model's observer, taken off again by {@link #destroy} (8.1: a page built again). */
+	private final androidx.lifecycle.Observer<List<BookmarkBase>> onData = bookmarks -> onData();
+	/** The top bar's extra top padding (8.1: the tab strip's row of a desktop window). */
+	private int extraTop;
+	private AppBarLayout appBar;
 
 	/**
 	 * Builds the frame, or returns null (and changes nothing) if upstream's screen is not what
 	 * this expects.
 	 */
-	static ConnectionList install(AppCompatActivity activity, ViewGroup root)
+	static ConnectionList install(AppCompatActivity activity, ViewGroup root, Host host)
 	{
 		final RecyclerView list = root.findViewById(R.id.recyclerViewBookmarks);
 		if (!(root instanceof RelativeLayout) || list == null ||
@@ -119,13 +153,14 @@ final class ConnectionList
 			Log.w(TAG, "list: upstream's screen changed, Material frame not installed");
 			return null;
 		}
-		return new ConnectionList(activity, root, list, (BookmarkListAdapter)list.getAdapter());
+		return new ConnectionList(activity, root, list, (BookmarkListAdapter)list.getAdapter(), host);
 	}
 
 	private ConnectionList(AppCompatActivity activity, ViewGroup root, RecyclerView list,
-	                       BookmarkListAdapter upstream)
+	                       BookmarkListAdapter upstream, Host host)
 	{
 		this.activity = activity;
+		this.host = host;
 		this.list = list;
 		this.model = new ViewModelProvider(activity).get(HomeViewModel.class);
 
@@ -185,8 +220,10 @@ final class ConnectionList
 				search.hide();
 			}
 		};
-		// Added after upstream's own (the question on leaving), so it is asked first.
-		activity.getOnBackPressedDispatcher().addCallback(activity, closeSearch);
+		// Added after upstream's own (the question on leaving), so it is asked first. In a session
+		// window (8.1) the window's Back asks closeSearch() instead.
+		if (host.ownBack())
+			activity.getOnBackPressedDispatcher().addCallback(activity, closeSearch);
 
 		add = frame.findViewById(R.id.captantan_list_add);
 		add.setOnClickListener(v -> activity.startActivity(new Intent(activity, BookmarkActivity.class)));
@@ -203,7 +240,7 @@ final class ConnectionList
 		setUpInsets(frame);
 
 		// Upstream's observer (registered before this) has filled its adapter by then.
-		model.getBookmarks().observe(activity, bookmarks -> onData());
+		model.getBookmarks().observe(activity, onData);
 
 		final String query = model.getCurrentQuery();
 		if (query != null && !query.isEmpty())
@@ -247,7 +284,7 @@ final class ConnectionList
 					holder.getMenu()
 					    .add(Menu.NONE, item.getItemId(), Menu.NONE, item.getTitle())
 					    .setIcon(item.getIcon());
-				holder.setOnMenuItemClickListener(activity::onOptionsItemSelected);
+				holder.setOnMenuItemClickListener(host::onMenuItem);
 				MaterialMenu.show(v, holder.getMenu());
 			});
 			final MenuItem overflow =
@@ -256,7 +293,7 @@ final class ConnectionList
 			overflow.setActionView(button);
 			overflow.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
 		}
-		bar.setOnMenuItemClickListener(activity::onOptionsItemSelected);
+		bar.setOnMenuItemClickListener(host::onMenuItem);
 	}
 
 	// ****************************************************************************
@@ -309,6 +346,45 @@ final class ConnectionList
 		});
 	}
 
+	/**
+	 * Package 8.1: closes the search view if it is open (the session window's Back). True if it
+	 * was.
+	 */
+	boolean closeSearch()
+	{
+		if (!search.isShowing())
+			return false;
+		search.hide();
+		return true;
+	}
+
+	/** Whether the search view is open. */
+	boolean isSearchOpen()
+	{
+		return search.isShowing();
+	}
+
+	/** Package 8.1: the page is built again (theme, density): its observer goes. */
+	void destroy()
+	{
+		model.getBookmarks().removeObserver(onData);
+		closeSearch.remove();
+	}
+
+	/** Package 8.1: room above the top bar for the tab strip's own row, in pixels. */
+	void setExtraTop(int px)
+	{
+		if (px == extraTop)
+			return;
+		extraTop = px;
+		// The open search view covers the page; it starts below the row too.
+		final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams)search.getLayoutParams();
+		lp.topMargin = px;
+		search.setLayoutParams(lp);
+		if (appBar != null)
+			ViewCompat.requestApplyInsets(appBar.getRootView());
+	}
+
 	/** Opens the search view, with a text if one is given (null: as it is). */
 	void openSearch(String text)
 	{
@@ -348,13 +424,24 @@ final class ConnectionList
 		    !typed.equals(first.getHostname()))
 			return; // the results for an earlier text: wait for these
 		goPending = false;
+		// Package 8.1: no longer through the row view, which may not be laid out yet (the Enter
+		// was then dropped without a word): the host connects to the row's reference itself.
+		final String ref = ConnectionReference.getHostnameReference(first.getHostname());
+		Log.i(TAG, "list: quick connect from the search field (Enter)");
+		host.quickConnect(ref, () -> tapFirstResult(0));
+	}
+
+	/** HomeActivity's quick connect: upstream's tap on the first result, once it is laid out. */
+	private void tapFirstResult(int tries)
+	{
 		results.post(() -> {
 			final RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(0);
 			if (holder != null)
-			{
-				Log.i(TAG, "list: quick connect from the search field");
 				holder.itemView.performClick();
-			}
+			else if (tries < 10)
+				results.postDelayed(() -> tapFirstResult(tries + 1), 50);
+			else
+				Log.w(TAG, "list: quick connect dropped, the first result was never laid out");
 		});
 	}
 
@@ -377,12 +464,12 @@ final class ConnectionList
 
 	private void setUpInsets(CoordinatorLayout frame)
 	{
-		final AppBarLayout appBar = frame.findViewById(R.id.captantan_list_app_bar);
+		appBar = frame.findViewById(R.id.captantan_list_app_bar);
 		ViewCompat.setOnApplyWindowInsetsListener(frame, (v, insets) -> {
 			bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 			                        WindowInsetsCompat.Type.displayCutout());
 			ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-			appBar.setPadding(bars.left, bars.top, bars.right, 0);
+			appBar.setPadding(bars.left, bars.top + extraTop, bars.right, 0);
 			final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams)add.getLayoutParams();
 			final int margin = ConnectionRows.dp(activity, 16);
 			lp.setMargins(margin + bars.left, margin, margin + bars.right, margin + bars.bottom);
@@ -467,7 +554,7 @@ final class ConnectionList
 			else if (type == LABEL_CONNECTIONS)
 				((TextView)v).setText(R.string.captantan_list_connections);
 			else
-				v.setOnClickListener(x -> SessionSwitcher.openFromList(activity));
+				v.setOnClickListener(x -> host.openSwitcher());
 			return new RecyclerView.ViewHolder(v) {};
 		}
 

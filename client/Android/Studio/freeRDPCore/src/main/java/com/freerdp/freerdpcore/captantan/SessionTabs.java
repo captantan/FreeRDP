@@ -26,16 +26,19 @@ import java.util.Map;
  * <li>A window that shows a session becomes its tab window ({@link #take}): a new connection, a
  * switch, "Open in new window" (the eject), a launch from the list.</li>
  * <li>A window that lets go of a session for another of its tabs keeps it as a tab.</li>
- * <li>A window that closes hands its tabs to the session window used most recently, if there is
- * one ({@link #closed}); since package 6.2 one on the same display first. Otherwise they belong
- * to no window until the next session window opens, which takes them all ({@link #opened}). So
- * closing an ejected window with "Leave running" puts its session back as a tab of the remaining
- * window.</li>
+ * <li>A window that closes hands its tabs to the session window used most recently on the same
+ * display ({@link #closed}). Package 8.1 (the owner's choice, from the 6.2 review): with no other
+ * session window on that display they belong to no window (they are under "Running" on every
+ * window's page and in the switcher), until a session window opens with no other on its display,
+ * which takes every session no window has ({@link #opened}). Before 8.1 they went to a window on
+ * another display. Closing an ejected window puts its session back as a tab of the window on the
+ * same display, as before.</li>
  * <li>Package 6.2: a window that the system destroys without closing it (recreated for a change
  * it does not handle itself) keeps its tabs for the window that replaces it, which names them in
- * its saved state ({@link #opened} with their tokens). If no window takes them back by the next
- * turn of the UI thread (a recreation makes the new window in the same turn), they are handed on
- * as a closed window's.</li>
+ * its saved state ({@link #opened} with their tokens). Package 8.1: if no window takes them back
+ * by the next turn of the UI thread, they belong to no window, and the window that replaces it
+ * still takes back those that no window has taken meanwhile, however late it comes (a window in
+ * the background recreated much later); before, they were handed on as a closed window's.</li>
  * <li>A session that ends drops out of its window's tabs (the list is the registry's).</li>
  * </ul>
  * Tabs are in the order the sessions started (the registry's order), so a session that comes back
@@ -77,8 +80,15 @@ final class SessionTabs
 		windows.add(0, window);
 		if (tokens != null)
 			takeBack(window, tokens);
-		if (windows.size() == 1)
-			adoptOrphans(window, "the only session window opened");
+		// Package 8.1: the only session window of its display (was: the only one of the app).
+		final int display = Displays.idOf(window.getActivity());
+		for (SessionWindow w : windows)
+		{
+			if (w != window && Displays.idOf(w.getActivity()) == display)
+				return;
+		}
+		adoptOrphans(window, windows.size() == 1 ? "the only session window opened"
+		                                         : "the only session window of display " + display);
 	}
 
 	private static void takeBack(SessionWindow window, String[] tokens)
@@ -88,9 +98,11 @@ final class SessionTabs
 		for (String token : tokens)
 		{
 			final SessionHost h = SessionRegistry.findByToken(token);
-			if (h == null || !parked.containsKey(h))
+			// Package 8.1: also a tab that waited in no window since (not taken by another).
+			if (h == null || (!parked.containsKey(h) && owners.containsKey(h)))
 				continue;
-			was = parked.remove(h);
+			if (parked.containsKey(h))
+				was = parked.remove(h);
 			if (!owners.containsKey(h))
 			{
 				owners.put(h, window);
@@ -148,7 +160,7 @@ final class SessionTabs
 		handOn(window, display, left, window.getName() + " closed " + how);
 	}
 
-	/** A recreated window's tabs that no new window took back: as if it had closed. */
+	/** A recreated window's tabs that no new window took back this turn: in no window (8.1). */
 	private static void notTakenBack(SessionWindow window)
 	{
 		final List<SessionHost> left = new ArrayList<>();
@@ -157,14 +169,18 @@ final class SessionTabs
 			if (e.getValue() == window)
 				left.add(e.getKey());
 		}
-		final Integer display = parkedDisplay.remove(window);
+		parkedDisplay.remove(window);
 		if (left.isEmpty())
 			return;
 		for (SessionHost h : left)
 			parked.remove(h);
 		left.retainAll(SessionRegistry.getSessions());
-		handOn(window, display != null ? display : Display.INVALID_DISPLAY, left,
-		       window.getName() + "'s tabs were not taken back by a new window");
+		// Package 8.1: they wait in no window (they were taken out of owners when parked); the
+		// window that replaces this one takes back those still in no window when it comes.
+		Log.i(TAG, "tabs: " + window.getName() + "'s " + left.size() + " tab(s) were not taken " +
+		               "back by a new window in this turn: they belong to no window until it " +
+		               "comes or another takes them: " + left);
+		SessionRegistry.changed();
 	}
 
 	private static void handOn(SessionWindow window, int display, List<SessionHost> left,
@@ -184,17 +200,17 @@ final class SessionTabs
 			return;
 		Log.i(TAG, "tabs: " + what + ", " + left.size() + " tab(s) " +
 		               (heir != null ? "go to " + heir.getName() + " (" +
-		                                   Displays.of(heir.getActivity()) +
-		                                   (Displays.idOf(heir.getActivity()) == display
-		                                        ? ", the same display"
-		                                        : ", no session window on display " + display) +
-		                                   ")"
-		                             : "belong to no window") +
+		                                   Displays.of(heir.getActivity()) + ", the same display)"
+		                             : "belong to no window (no other session window on display " +
+		                                   display + ")") +
 		               ": " + left);
 		SessionRegistry.changed();
 	}
 
-	/** The session window used last on {@code display}, else the one used last, else null. */
+	/**
+	 * The session window used last on {@code display}, else null (package 8.1: no longer the one
+	 * used last on another display).
+	 */
 	private static SessionWindow heirFor(int display)
 	{
 		for (int i = windows.size() - 1; i >= 0; i--)
@@ -203,7 +219,7 @@ final class SessionTabs
 			if (display != Display.INVALID_DISPLAY && Displays.idOf(w.getActivity()) == display)
 				return w;
 		}
-		return windows.isEmpty() ? null : windows.get(windows.size() - 1);
+		return null;
 	}
 
 	/** {@code window} shows {@code host} from now on: the session is its tab. */
