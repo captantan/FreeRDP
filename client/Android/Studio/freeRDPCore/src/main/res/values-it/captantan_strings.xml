@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: Italian for the fork's strings (values/captantan_strings.xml), roadmap 8.2.
+     Every translatable name of that file is here; the compile check enforces it. Arrays whose
+     items are all @string references are not repeated: their items resolve to the Italian
+     strings. The *_values arrays are stored values and are never translated. Glossary and rules:
+     CAPTANTAN.md, "Translations (package 8.2)". -->
+<resources>
+    <string name="captantan_cert_title_new">Controlla il certificato del server</string>
+    <string name="captantan_cert_title_changed">Il certificato del server è cambiato</string>
+    <string name="captantan_cert_msg_new">Il certificato di %1$s non è mai stato accettato prima. Prima di accettarlo, confronta la sua impronta con quella del server.</string>
+    <string name="captantan_cert_msg_changed">Attenzione: il certificato di %1$s non è quello accettato in precedenza. Se il certificato del server non è stato sostituito o rinnovato, qualcuno potrebbe intercettare questa connessione: annulla.</string>
+    <string name="captantan_cert_mismatch">Il certificato è rilasciato a \"%1$s\", non al nome o all\'indirizzo a cui ti connetti. È normale per un certificato autofirmato raggiunto tramite indirizzo IP o con un altro nome.</string>
+    <string name="captantan_cert_mismatch_no_name">Il certificato non indica l\'host o l\'indirizzo a cui ti connetti. È normale per un certificato autofirmato raggiunto tramite indirizzo IP o con un altro nome.</string>
+    <string name="captantan_cert_redirect">Il server ha reindirizzato qui questa connessione.</string>
+    <string name="captantan_cert_gateway">Questo è il certificato del Gateway Desktop remoto.</string>
+    <string name="captantan_cert_heading_old">Accettato in precedenza</string>
+    <string name="captantan_cert_heading_new">Presentato ora</string>
+    <string name="captantan_cert_subject">Soggetto</string>
+    <string name="captantan_cert_issuer">Emittente</string>
+    <string name="captantan_cert_fingerprint">Impronta SHA-256</string>
+    <string name="captantan_cert_pem">Certificato</string>
+    <string name="captantan_cert_none">(nessuno)</string>
+    <string name="captantan_cert_trust">Accetta</string>
+    <string name="captantan_cert_trust_new">Accetta il nuovo</string>
+    <string name="captantan_cert_once">Solo questa volta</string>
+    <!-- Back in a session window -->
+    <string name="captantan_back_message">Lasciare attiva questa sessione e tornare all\'elenco delle connessioni, oppure disconnetterla?</string>
+    <string name="captantan_back_leave">Lascia attiva</string>
+    <string name="captantan_back_disconnect">Disconnetti</string>
+    <string name="captantan_back_capture_note">Questa sessione reindirizza il microfono o la fotocamera, che restano attivi finché la sessione è attiva, anche quando nessuna finestra la mostra.</string>
+    <!-- A session that no visible window shows ended by itself -->
+    <string name="captantan_session_ended">%1$s: la sessione è terminata</string>
+    <!-- Sessions in the background -->
+    <string name="captantan_channel_sessions">Sessioni attive</string>
+    <string name="captantan_channel_sessions_desc">Visibile mentre una sessione è attiva, anche senza finestre aperte. Elenca le sessioni e permette di terminarle.</string>
+    <string name="captantan_channel_events">Avvisi delle sessioni</string>
+    <string name="captantan_channel_events_desc">Una sessione in background attende una risposta o è terminata.</string>
+    <plurals name="captantan_notification_sessions_running">
+        <item quantity="one">%d sessione attiva</item>
+        <item quantity="many">%d sessioni attive</item>
+        <item quantity="other">%d sessioni attive</item>
+    </plurals>
+    <string name="captantan_state_waiting">In attesa della tua risposta</string>
+    <string name="captantan_session_line">%1$s: %2$s</string>
+    <string name="captantan_capture_this">Microfono o fotocamera reindirizzati a questa sessione</string>
+    <string name="captantan_capture_list">Microfono o fotocamera reindirizzati: %1$s</string>
+    <string name="captantan_action_disconnect">Disconnetti</string>
+    <string name="captantan_action_disconnect_one">Disconnetti %1$s</string>
+    <string name="captantan_action_disconnect_all">Disconnetti tutte</string>
+    <string name="captantan_waiting_title">%1$s attende una risposta</string>
+    <string name="captantan_waiting_text">Apri la sessione per rispondere.</string>
+    <string name="captantan_waiting_text_timeout">Apri la sessione per rispondere. Senza risposta la connessione viene annullata tra %1$d minuti.</string>
+    <string name="captantan_waiting_toast">%1$s attende una risposta: aprila dall\'elenco delle connessioni</string>
+    <string name="captantan_ended_failed">La connessione non è riuscita o il server ha terminato la sessione.</string>
+    <string name="captantan_ended_disconnected">La sessione è stata disconnessa.</string>
+    <string name="captantan_notification_permission_why">Consenti le notifiche per vedere le sessioni attive in background e terminarle da lì.</string>
+    <!-- RDP options -->
+    <string name="captantan_options_title">Opzioni RDP</string>
+    <string name="captantan_options_summary">Modalità grafica, scala remota e altre impostazioni di questa app</string>
+    <string name="captantan_options_cat_graphics">Grafica</string>
+    <string name="captantan_graphics_mode">Modalità grafica</string>
+    <string name="captantan_graphics_mode_unavailable">Questa build non ha un decoder H.264</string>
+    <string name="captantan_graphics_mode_note">Vale quando GFX e H264 sono entrambi attivi in Prestazioni; se uno dei due è disattivato, questa impostazione non viene usata. Con Migliore il server sceglie tra AVC444 (colori più nitidi), AVC420 e un codec diverso da H.264. Passa ad AVC420 o a Senza H.264 se l\'immagine si rompe o resta nera.</string>
+    <string-array name="captantan_graphics_mode_entries">
+        <item>Migliore (AVC444, AVC420, RemoteFX)</item>
+        <item>AVC420 (senza AVC444)</item>
+        <item>Senza H.264 (RemoteFX, progressive)</item>
+    </string-array>
+    <!-- Remote scale -->
+    <string name="captantan_options_cat_display">Schermo</string>
+    <string name="captantan_remote_scale">Scala remota</string>
+    <string name="captantan_remote_scale_note">La dimensione con cui il desktop remoto disegna testo e controlli. Automatica segue la densità dello schermo su cui si trova la finestra. Una modifica qui vale dalla prossima volta che la sessione viene mostrata; il pulsante della scala nella barra della sessione la applica subito. In entrambi i casi senza riconnessione, dove il server lo consente.</string>
+    <string name="captantan_remote_scale_custom">Scala personalizzata (%)</string>
+    <!-- "Automatica (dalla densità dello schermo): 175% su questo schermo (390 dpi)" -->
+    <string name="captantan_remote_scale_auto_now">%1$s: %2$d%% su questo schermo (%3$d dpi)</string>
+    <string-array name="captantan_remote_scale_entries">
+        <item>Automatica (dalla densità dello schermo)</item>
+        <item>100%</item>
+        <item>125%</item>
+        <item>150%</item>
+        <item>175%</item>
+        <item>200%</item>
+        <item>225%</item>
+        <item>250%</item>
+        <item>300%</item>
+        <item>350%</item>
+        <item>400%</item>
+        <item>450%</item>
+        <item>500%</item>
+        <item>Personalizzata</item>
+    </string-array>
+    <!-- The session switcher, the connection list's marking and the "Open new connections" setting -->
+    <string name="captantan_toolbar_sessions">Sessioni</string>
+    <string name="captantan_switcher_title">Sessioni</string>
+    <string name="captantan_switcher_empty">Nessuna sessione attiva.</string>
+    <string name="captantan_switcher_connection_list">Elenco delle connessioni</string>
+    <string name="captantan_switcher_new_connection">Nuova connessione</string>
+    <string name="captantan_switcher_open_new_window">Apri in una nuova finestra</string>
+    <string name="captantan_switcher_disconnect">Disconnetti</string>
+    <string name="captantan_switcher_disconnect_title">Disconnettere %1$s?</string>
+    <string name="captantan_state_connecting">Connessione in corso</string>
+    <string name="captantan_state_connected">Connessa</string>
+    <string name="captantan_state_ending">In chiusura</string>
+    <string name="captantan_state_attention">In attesa della tua risposta: aprila</string>
+    <string name="captantan_where_this">in questa finestra</string>
+    <string name="captantan_where_other">in un\'altra finestra</string>
+    <string name="captantan_where_none">in nessuna finestra</string>
+    <!-- state, then where it is shown: "Connessa, in un'altra finestra" -->
+    <string name="captantan_state_where">%1$s, %2$s</string>
+    <!-- the connection list: "Connessa · host" -->
+    <string name="captantan_mark_with_host">%1$s · %2$s</string>
+    <plurals name="captantan_sessions_running">
+        <item quantity="one">%d sessione</item>
+        <item quantity="many">%d sessioni</item>
+        <item quantity="other">%d sessioni</item>
+    </plurals>
+    <string name="captantan_sessions_attention">Una sessione attende la tua risposta</string>
+    <string name="captantan_pref_new_connection_title">Apri le nuove connessioni</string>
+    <string name="captantan_new_connection_this_window">Nella finestra della sessione (una nuova scheda in una finestra desktop)</string>
+    <string name="captantan_new_connection_new_window">In una nuova finestra</string>
+    <string name="captantan_new_connection_desktop">In una nuova finestra nella modalità finestre desktop, altrimenti nella finestra della sessione</string>
+    <!-- Live resizing: said once per session when the server cannot take the window's size. -->
+    <string name="captantan_resize_limited">Il desktop remoto non può adottare le dimensioni di questa finestra; viene mostrato a %1$d × %2$d</string>
+    <!-- Save in the bookmark editor on a bookmark without a label, host or port. -->
+    <string name="captantan_bookmark_incomplete_title">Non ancora salvata</string>
+    <string name="captantan_bookmark_incomplete_msg">Una connessione richiede un\'etichetta, un host e una porta. Compilali, poi salva.</string>
+    <!-- The session bar -->
+    <string name="captantan_bar_sessions">Sessioni</string>
+    <string name="captantan_bar_keyboard">Tastiera</string>
+    <string name="captantan_bar_touch_pointer">Puntatore touch</string>
+    <string name="captantan_bar_zoom_reset">Reimposta lo zoom</string>
+    <string name="captantan_bar_fullscreen">Schermo intero</string>
+    <string name="captantan_bar_fullscreen_exit">Esci da schermo intero</string>
+    <string name="captantan_bar_settings">Impostazioni della barra della sessione</string>
+    <string name="captantan_bar_disconnect">Disconnetti</string>
+    <string name="captantan_bar_settings_title">Barra della sessione</string>
+    <string name="captantan_bar_settings_done">Fine</string>
+    <string name="captantan_bar_settings_saved">Salvato per questa connessione.</string>
+    <string name="captantan_bar_settings_unsaved">Questa sessione non ha una connessione salvata: la modifica dura fino al termine della sessione.</string>
+    <!-- the sheet opened from the tab strip in a desktop window -->
+    <string name="captantan_bar_settings_desktop">In una finestra desktop i pulsanti della barra sono nella barra del titolo, accanto alle schede. Modalità, bordo e opacità della barra si impostano fuori dalle finestre desktop.</string>
+    <string name="captantan_bar_mode">Modalità</string>
+    <string name="captantan_bar_mode_overlay">Sovrapposta</string>
+    <string name="captantan_bar_mode_docked">Ancorata</string>
+    <string name="captantan_bar_edge">Bordo</string>
+    <string name="captantan_bar_edge_overlay">Bordo (sovrapposta)</string>
+    <string name="captantan_bar_edge_top">In alto</string>
+    <string name="captantan_bar_edge_bottom">In basso</string>
+    <string name="captantan_bar_edge_left">A sinistra</string>
+    <string name="captantan_bar_edge_right">A destra</string>
+    <string name="captantan_bar_fullscreen_keep">Mantieni la barra a schermo intero</string>
+    <string name="captantan_bar_fullscreen_keep_summary">Solo ancorata. Lo schermo intero nasconde allora le barre di sistema e la barra resta in alto, con il desktop remoto sotto.</string>
+    <string name="captantan_bar_scale">Scala remota</string>
+    <string name="captantan_bar_scale_link">Scala remota: impostata dal link</string>
+    <!-- the remote scale menu: "Automatica (175%)" for this window's density -->
+    <string name="captantan_bar_scale_auto">Automatica (%1$d%%)</string>
+    <string name="captantan_bar_scale_custom">Personalizzata (%1$d%%)</string>
+    <!-- system-key capture -->
+    <string name="captantan_bar_capture_on">I tasti di sistema vanno al computer remoto (tocca per lasciarli ad Android)</string>
+    <string name="captantan_bar_capture_off">I tasti di sistema restano ad Android (tocca per inviarli al computer remoto)</string>
+    <string name="captantan_bar_capture_unsupported">La cattura dei tasti di sistema richiede Android 16 QPR2 o versioni successive</string>
+    <string name="captantan_key_capture">Invia le scorciatoie di sistema al computer remoto</string>
+    <string name="captantan_key_capture_summary">Quando la sessione è in primo piano, il tasto Windows, Alt+Tab, Ctrl+Esc, Alt+F4 e simili vanno al computer remoto invece che ad Android. Android ne tiene alcuni (Home, Meta+D, Meta+H, accensione, volume e Ctrl+Spazio mentre cambia la lingua della tastiera di Android) e una pressione prolungata su Esc è il modo di Android per uscire dalla finestra. Richiede Android 16 QPR2 o versioni successive.</string>
+    <string name="captantan_options_cat_keyboard">Tastiera</string>
+    <string name="captantan_bar_opacity">Opacità</string>
+    <string name="captantan_options_cat_bar">Barra della sessione</string>
+    <string name="captantan_bar_opacity_percent">Opacità (%)</string>
+    <string name="captantan_bar_note">Ancorata: la barra è una barra degli strumenti in alto e il desktop remoto finisce dove inizia la barra. A schermo intero scompare (appoggia il puntatore del mouse sul bordo per vederla per un momento), a meno che non venga mantenuta; Indietro esce dallo schermo intero. Sovrapposta: la barra fluttua sul desktop remoto, al bordo scelto, anche a schermo intero. Bordo e opacità valgono solo per la barra sovrapposta.</string>
+    <!-- Touch input modes and trackpad mode -->
+    <string name="captantan_touch_mode_direct">Tocco diretto</string>
+    <string name="captantan_touch_mode_touch_pointer">Puntatore touch</string>
+    <string name="captantan_touch_mode_trackpad">Touchpad</string>
+    <string name="captantan_bar_touch_mode">Modalità di input: %1$s</string>
+    <string name="captantan_options_cat_touch">Input touch</string>
+    <string name="captantan_touch_mode">Modalità di input</string>
+    <string name="captantan_pointer_speed">Velocità del puntatore nel touchpad (%)</string>
+    <string name="captantan_touch_scroll">Scorrimento touch</string>
+    <string name="captantan_touch_scroll_natural">Naturale: il contenuto segue le dita</string>
+    <string name="captantan_touch_scroll_traditional">Tradizionale: le dita muovono la barra di scorrimento</string>
+    <string name="captantan_touch_drag">Trascinamento con un dito nel tocco diretto</string>
+    <string name="captantan_touch_drag_scroll">Scorre, come su un touchscreen Windows</string>
+    <string name="captantan_touch_drag_off">Non fa nulla (come in FreeRDP)</string>
+    <string name="captantan_touch_note">Tocco diretto: tocca per fare clic, tieni premuto un attimo e poi trascina per selezionare o spostare una finestra. Con lo zoom, il trascinamento con un dito sposta la vista. Touchpad: muovi un dito in un punto qualsiasi per spostare il puntatore. Tocca per fare clic, tocca con due dita per il clic destro, trascina con due dita per scorrere e avvicina o allontana le dita per lo zoom. Per trascinare o selezionare, tocca, poi tocca di nuovo e muovi. Un mouse e un touchpad fisico funzionano come sempre. Il pulsante della modalità di input nella barra della sessione cambia modalità durante una sessione. Penna: come penna, l\'host riceve la penna stessa, con pressione, inclinazione, pulsante laterale e gomma, e la usa come le proprie penne (host Windows; altrove la penna è un puntatore). Come puntatore, passarla sopra lo schermo sposta il puntatore del mouse, un tocco fa clic, un trascinamento rapido scorre, tenere premuto un attimo e poi trascinare seleziona, e un tocco con il pulsante laterale premuto è un clic destro.</string>
+    <!-- Pen input -->
+    <string name="captantan_pen_mode">Penna (stilo)</string>
+    <string name="captantan_pen_mode_pen">Una penna, dove l\'host la accetta</string>
+    <string name="captantan_pen_mode_scroll">Un puntatore: il trascinamento scorre</string>
+    <!-- Session tabs in a desktop window's caption bar -->
+    <string name="captantan_tab_close">Disconnetti %1$s</string>
+    <string name="captantan_tab_new">Nuova connessione</string>
+    <!-- a tab's tooltip: "title: state" -->
+    <string name="captantan_tab_tooltip">%1$s: %2$s</string>
+    <string name="captantan_back_other_tabs">\"Lascia attiva\" chiude questa finestra; anche le altre sessioni nelle sue schede restano attive.</string>
+    <!-- The connection statistics panel -->
+    <string name="captantan_bar_stats">Statistiche della connessione</string>
+    <string name="captantan_stats_close">Chiudi le statistiche</string>
+    <string name="captantan_stats_waiting">Misurazione…</string>
+    <string name="captantan_stats_stalled">Nessun dato nuovo: la sessione è occupata</string>
+    <string name="captantan_stats_no_session">Nessuna sessione</string>
+    <string name="captantan_stats_not_reported">non comunicato</string>
+    <string name="captantan_stats_rtt">Andata e ritorno</string>
+    <string name="captantan_stats_server">Misura del server</string>
+    <string name="captantan_stats_graphics">Grafica</string>
+    <string name="captantan_stats_asked">Richiesta</string>
+    <string name="captantan_stats_frames">Fotogrammi</string>
+    <string name="captantan_stats_decoder">Decoder</string>
+    <string name="captantan_stats_remote">Desktop remoto</string>
+    <string name="captantan_stats_received">Ricevuti</string>
+    <string name="captantan_stats_sent">Inviati</string>
+    <string name="captantan_stats_security">Sicurezza</string>
+    <!-- A connection's menu in the list, with an external display -->
+    <string name="captantan_open_on">Apri su</string>
+    <!-- a display's name, and that the list is on it -->
+    <string name="captantan_open_on_this_screen">%1$s (questo schermo)</string>
+    <!-- The connection list -->
+    <string name="captantan_list_search_hint">Cerca o inserisci un host</string>
+    <string name="captantan_list_new">Nuova connessione</string>
+    <string name="captantan_list_running">Attive</string>
+    <string name="captantan_list_connections">Connessioni</string>
+    <string name="captantan_list_empty_title">Ancora nessuna connessione</string>
+    <string name="captantan_list_empty_text">Aggiungi un computer per connetterti con un tocco. Per connetterti una volta sola senza salvarlo, cerca il suo nome host.</string>
+    <string name="captantan_list_connect_once">Connetti una volta</string>
+    <!-- a row's options button, for screen readers: the connection's name -->
+    <string name="captantan_list_row_options">Opzioni per %1$s</string>
+    <!-- the save button of a recent quick connect, for screen readers: the host -->
+    <string name="captantan_list_row_save">Salva %1$s come connessione</string>
+    <!-- the search bar's button that opens Help and About -->
+    <string name="captantan_list_more">Altre opzioni</string>
+    <string name="captantan_list_delete">Elimina</string>
+    <!-- the connection's name -->
+    <string name="captantan_list_delete_title">Eliminare %1$s?</string>
+    <string name="captantan_list_delete_title_unnamed">Eliminare questa connessione?</string>
+    <string name="captantan_list_delete_message">Le sue impostazioni e la password salvata vengono eliminate insieme. L\'operazione non può essere annullata.</string>
+    <!-- The statistics panel's values. Codec, protocol and decoder names stay as they are.
+         Decimal numbers take the language's comma from the locale (getString formats with it). -->
+    <string name="captantan_stats_separator">", "</string>
+    <!-- a value with details in brackets: "12 ms (TCP, minimo 9 ms, ± 2 ms)" -->
+    <string name="captantan_stats_with_detail">%1$s (%2$s)</string>
+    <string name="captantan_stats_tcp">TCP</string>
+    <string name="captantan_stats_to_gateway">verso il gateway</string>
+    <string name="captantan_stats_lowest">minimo %1$s</string>
+    <string name="captantan_stats_variation">± %1$s</string>
+    <string name="captantan_stats_average">media %1$s</string>
+    <plurals name="captantan_stats_resent">
+        <item quantity="one">%d ritrasmesso</item>
+        <item quantity="many">%d ritrasmessi</item>
+        <item quantity="other">%d ritrasmessi</item>
+    </plurals>
+    <string name="captantan_stats_no_gfx">nessun canale grafico</string>
+    <string name="captantan_stats_no_picture">ancora nessuna immagine</string>
+    <!-- after a codec's name when nothing was drawn in the last second -->
+    <string name="captantan_stats_idle">inattivo</string>
+    <string name="captantan_stats_fps">%1$.0f /s</string>
+    <plurals name="captantan_stats_unacknowledged">
+        <item quantity="one">%d non confermato</item>
+        <item quantity="many">%d non confermati</item>
+        <item quantity="other">%d non confermati</item>
+    </plurals>
+    <string name="captantan_stats_no_h264_picture">ancora nessuna immagine H.264</string>
+    <string name="captantan_stats_hardware">hardware</string>
+    <string name="captantan_stats_software">software</string>
+    <string name="captantan_stats_asked_link">impostata dal link</string>
+    <string name="captantan_stats_asked_gfx_off">GFX disattivato (connessione)</string>
+    <string name="captantan_stats_asked_no_h264_flag">GFX senza H.264 (connessione)</string>
+    <string name="captantan_stats_asked_no_h264">senza H.264</string>
+    <string name="captantan_stats_asked_best">migliore (prima AVC444)</string>
+    <string name="captantan_stats_size">%1$d × %2$d</string>
+    <string name="captantan_stats_scale">scala %1$d%%</string>
+    <!-- bytes so far: "12,3 MB in totale" -->
+    <string name="captantan_stats_in_all">%1$s in totale</string>
+    <string name="captantan_stats_ms_fine">%1$.1f ms</string>
+    <string name="captantan_stats_ms">%1$.0f ms</string>
+    <string name="captantan_stats_ms_whole">%1$d ms</string>
+    <string name="captantan_stats_mbit">%1$.1f Mbit/s</string>
+    <string name="captantan_stats_kbit">%1$.0f kbit/s</string>
+    <string name="captantan_stats_bit">%1$.0f bit/s</string>
+    <string name="captantan_stats_gb">%1$.2f GB</string>
+    <string name="captantan_stats_mb">%1$.1f MB</string>
+    <string name="captantan_stats_kb">%1$.0f kB</string>
+    <string name="captantan_stats_b">%1$d B</string>
+    <string name="captantan_stats_age_s">%1$d s fa</string>
+    <string name="captantan_stats_age_min">%1$d min fa</string>
+    <string name="captantan_stats_age_h">%1$d h fa</string>
+    <!-- the security row's protocol names that are words (package 8.2) -->
+    <string name="captantan_stats_rdp_security">sicurezza RDP</string>
+    <string name="captantan_stats_nla_extended">NLA (estesa)</string>
+</resources>

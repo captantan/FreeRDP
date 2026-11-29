@@ -516,12 +516,26 @@ final class StatsPanel
 			set(Row.SENT, list(Arrays.asList("…", outAll)));
 		}
 
-		final String protocol = now.protocol();
+		final String protocol = protocolShown(now);
 		final List<String> security = new ArrayList<>();
 		security.add(protocol != null ? protocol : none);
 		if (now.has(ConnectionStats.FLAG_TLS) && !now.tlsVersion.isEmpty())
 			security.add(now.cipher.isEmpty() ? now.tlsVersion : now.tlsVersion + " " + now.cipher);
 		set(Row.SECURITY, list(security));
+	}
+
+	/** The protocol in the panel's language; the log keeps ConnectionStats.protocol()'s English. */
+	private String protocolShown(ConnectionStats now)
+	{
+		switch ((int)now.v[ConnectionStats.PROTOCOL])
+		{
+			case 0:
+				return activity.getString(R.string.captantan_stats_rdp_security);
+			case 8:
+				return activity.getString(R.string.captantan_stats_nla_extended);
+			default:
+				return now.protocol();
+		}
 	}
 
 	private void set(Row row, String text)

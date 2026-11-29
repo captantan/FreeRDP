@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: Italian for upstream's strings (values/strings.xml), translated for the fork
+     (roadmap 8.2). Upstream ships no Italian, so this file holds every translatable name of
+     upstream's file, except accessibility_keyboard_label, which the app module overrides
+     (aFreeRDP/src/main/res/values-it/captantan_strings.xml). The arrays keep the order of their
+     *_values arrays, which are never translated. If upstream ever ships values-it/strings.xml,
+     delete from this file every name it has (CAPTANTAN.md, "Translations"). -->
+<resources>
+    <!-- Button labels -->
+    <string name="yes">Sì</string>
+    <string name="no">No</string>
+    <string name="cancel">Annulla</string>
+    <string name="save">Salva</string>
+    <string name="cont">Continua</string>
+    <string name="login">Accedi</string>
+    <!-- Home menu items -->
+    <string name="menu_search">Cerca</string>
+    <string name="menu_about">Informazioni</string>
+    <string name="menu_help">Guida</string>
+    <string name="menu_new_bookmark">Nuova connessione</string>
+    <string name="menu_app_settings">Impostazioni</string>
+    <!-- Bookmark menu items -->
+    <string name="menu_connect">Connetti</string>
+    <string name="menu_edit">Modifica</string>
+    <string name="menu_delete">Elimina</string>
+    <string name="bookmark_export">Condividi</string>
+    <string name="export_failed">Impossibile condividere la connessione</string>
+    <!-- Session menu items -->
+    <string name="menu_sys_keyboard">Tastiera</string>
+    <string name="menu_ext_keyboard">Tasti funzione</string>
+    <string name="menu_touch_pointer">Puntatore touch</string>
+    <string name="kbd_win_key">Tasto Windows</string>
+    <string name="tp_hscroll">Scorrimento orizzontale</string>
+    <string name="tp_middle_click">Clic centrale</string>
+    <!-- Search strings -->
+    <string name="quick_connect_to">Connetti a: %s</string>
+    <!-- Bookmark settings strings -->
+    <string name="settings_cat_host">Host</string>
+    <string name="settings_label">Etichetta</string>
+    <string name="settings_hostname">Nome host</string>
+    <string name="settings_port">Porta</string>
+    <string name="settings_cat_credentials">Credenziali</string>
+    <string name="settings_credentials">Credenziali</string>
+    <string name="settings_username">Nome utente</string>
+    <string name="settings_password">Password</string>
+    <string name="settings_domain">Dominio</string>
+    <string name="settings_cat_settings">Impostazioni</string>
+    <string name="settings_screen">Schermo</string>
+    <string name="settings_cat_screen">Impostazioni dello schermo</string>
+    <string name="settings_cat_scale">Impostazioni della scala</string>
+    <string name="settings_colors">Colori</string>
+    <string-array name="colors_array">
+        <item>Tavolozza (8 bit)</item>
+        <item>High Color (15 bit)</item>
+        <item>High Color (16 bit)</item>
+        <item>True Color (24 bit)</item>
+        <item>Qualità massima (32 bit)</item>
+    </string-array>
+    <string name="settings_resolution">Risoluzione</string>
+    <string name="resolution_automatic">Automatica (segue la finestra)</string>
+    <string name="resolution_fit">Adatta allo schermo (segue la finestra)</string>
+    <string name="resolution_custom">Personalizzata</string>
+    <string-array name="resolutions_array">
+        <item>@string/resolution_automatic</item>
+        <item>@string/resolution_fit</item>
+        <item>@string/resolution_custom</item>
+        <item>640x480</item>
+        <item>720x480</item>
+        <item>800x600</item>
+        <item>1024x768</item>
+        <item>1280x1024</item>
+        <item>1440x900</item>
+        <item>1920x1080</item>
+        <item>1920x1200</item>
+    </string-array>
+    <string name="settings_width">Larghezza</string>
+    <string name="settings_height">Altezza</string>
+    <string name="settings_scale">Scala</string>
+    <string name="settings_scale_desktop">Scala del desktop</string>
+    <string name="settings_scale_device">Scala del dispositivo</string>
+    <string-array name="scale_mode_array">
+        <item>100%</item>
+        <item>140%</item>
+        <item>180%</item>
+        <item>Personalizzata</item>
+    </string-array>
+    <string-array name="scale_device_array">
+        <item>100%</item>
+        <item>140%</item>
+        <item>180%</item>
+    </string-array>
+    <string name="settings_performance">Prestazioni</string>
+    <string name="settings_cat_performance">Impostazioni delle prestazioni</string>
+    <string name="settings_perf_remotefx">RemoteFX</string>
+    <string name="settings_perf_wallpaper">Sfondo del desktop</string>
+    <string name="settings_perf_font_smoothing">Smussatura dei caratteri</string>
+    <string name="settings_perf_desktop_composition">Composizione desktop</string>
+    <string name="settings_perf_full_window_drag">Contenuto delle finestre durante il trascinamento</string>
+    <string name="settings_perf_menu_animation">Animazione dei menu</string>
+    <string name="settings_perf_theming">Stili di visualizzazione</string>
+    <string name="settings_advanced">Avanzate</string>
+    <string name="settings_tlsSecLevel">Livello di sicurezza TLS</string>
+    <string name="settings_tlsMinLevel">Versione TLS richiesta</string>
+    <string name="settings_cat_gateway">Gateway</string>
+    <string name="settings_enable_gateway_settings">Usa un gateway</string>
+    <string name="settings_gateway_settings">Impostazioni del gateway</string>
+    <string name="settings_redirect_sdcard">Reindirizza la scheda SD</string>
+    <string name="settings_redirect_sound">Reindirizza l\'audio</string>
+    <string-array name="tlsSecLevel_array">
+        <item>Predefinito</item>
+        <item>tutto consentito</item>
+        <item>80 bit</item>
+        <item>112 bit</item>
+        <item>128 bit</item>
+        <item>192 bit</item>
+        <item>256 bit</item>
+    </string-array>
+    <string-array name="tlsMinLevel_array">
+        <item>Predefinita</item>
+        <item>TLS 1.0</item>
+        <item>TLS 1.1</item>
+        <item>TLS 1.2</item>
+        <item>TLS 1.3</item>
+    </string-array>
+    <string-array name="redirect_sound_array">
+        <item>Non riprodurre</item>
+        <item>Riproduci sul server</item>
+        <item>Riproduci sul dispositivo</item>
+    </string-array>
+    <string name="settings_redirect_microphone">Reindirizza il microfono</string>
+    <string name="settings_redirect_camera">Reindirizza la fotocamera</string>
+    <string name="settings_redirect_printer">Reindirizza la stampante</string>
+    <string name="settings_security">Sicurezza</string>
+    <string-array name="security_array">
+        <item>Automatica</item>
+        <item>RDP</item>
+        <item>TLS</item>
+        <item>NLA</item>
+    </string-array>
+    <string name="settings_remote_program">Programma remoto</string>
+    <string name="settings_alternate_shell">Shell alternativa</string>
+    <string name="settings_work_dir">Cartella di lavoro</string>
+    <string name="settings_async_channel">Canali asincroni</string>
+    <string name="settings_async_update">Aggiornamento asincrono</string>
+    <string name="settings_console_mode">Modalità console</string>
+    <string name="settings_cat_hyperv">Hyper-V</string>
+    <string name="settings_cat_redirection">Reindirizzamento</string>
+    <string name="settings_cat_session">Sessione</string>
+    <string name="settings_vmconnect_mode">Console Hyper-V (vmconnect)</string>
+    <string name="settings_vmconnect_guid">ID della VM (GUID)</string>
+    <!-- App settings strings -->
+    <string name="settings_password_present">*******</string>
+    <string name="settings_password_empty">non impostata</string>
+    <string name="settings_cat_ui">Interfaccia utente</string>
+    <string name="settings_ui_hide_status_bar">Nascondi la barra di stato</string>
+    <string name="settings_ui_hide_navigation_bar">Nascondi la barra di navigazione</string>
+    <string name="settings_ui_swap_mouse_buttons">Inverti i pulsanti del mouse</string>
+    <string name="settings_ui_invert_scrolling">Inverti lo scorrimento</string>
+    <string name="settings_ui_auto_scroll_touchpointer">Scorrimento automatico del puntatore touch</string>
+    <string name="settings_ui_ask_on_exit">Chiedi conferma all\'uscita</string>
+    <string name="settings_ui_use_back_as_altf4">Usa il tasto \"Indietro\" come Alt+F4</string>
+    <string name="settings_ui_physical_keyboard_device_layout">Usa il layout di tastiera di Android</string>
+    <string name="settings_ui_physical_keyboard_device_layout_summary_off">Tastiera fisica: i tasti scrivono secondo il layout del computer remoto.</string>
+    <string name="settings_ui_physical_keyboard_device_layout_summary_on">Tastiera fisica: i tasti scrivono secondo il layout di Android.</string>
+    <string name="settings_cat_power">Risparmio energetico</string>
+    <string name="settings_cat_client">Client</string>
+    <string name="settings_power_disconnect_timeout">Chiudi le connessioni inattive</string>
+    <string name="settings_power_keep_screen_on_when_connected">Mantieni lo schermo acceso durante la connessione</string>
+    <string name="settings_power_auto_reconnect">Riconnetti automaticamente</string>
+    <string name="settings_cat_security">Sicurezza</string>
+    <string name="settings_security_accept_certificates">Accetta tutti i certificati</string>
+    <string name="settings_security_clear_certificate_cache">Cancella i certificati salvati</string>
+    <!-- Session strings -->
+    <string name="session_double_back_to_exit">Premi di nuovo Indietro per disconnettere</string>
+    <!-- Activity titles -->
+    <string name="title_bookmark_settings">Impostazioni della connessione</string>
+    <string name="title_application_settings">Impostazioni</string>
+    <string name="title_create_shortcut">Connessioni RDP</string>
+    <string name="title_help">Guida</string>
+    <string name="title_about">Informazioni</string>
+    <!-- Error message strings -->
+    <string name="error_bookmark_incomplete_title">Annullare senza salvare?</string>
+    <string name="error_bookmark_incomplete">Premi \"Annulla\" per uscire.\nPremi \"Continua\" per compilare i campi obbligatori.</string>
+    <string name="error_connection_failure">Impossibile stabilire una connessione con il server.</string>
+    <!-- Info message strings -->
+    <string name="info_capabilities_changed">Le impostazioni dello schermo sono state sostituite con altre supportate dal server.</string>
+    <string name="info_reconnecting">Riconnessione in corso&#8230;</string>
+    <string name="info_reset_success">Certificati salvati eliminati.</string>
+    <string name="info_reset_failed">Impossibile eliminare i certificati salvati.</string>
+    <!-- Dialog strings -->
+    <string name="dlg_title_verify_certificate">Verifica il certificato</string>
+    <string name="dlg_msg_verify_certificate">Non è possibile verificare l\'identità del computer remoto. Connettersi comunque?</string>
+    <string name="dlg_title_credentials">Inserisci le credenziali</string>
+    <string name="dlg_title_create_shortcut">Crea scorciatoia</string>
+    <string name="dlg_msg_create_shortcut">Nome della scorciatoia:</string>
+    <string name="dlg_msg_connecting">Connessione in corso&#8230;</string>
+    <string name="dlg_title_save_bookmark">Salvare la connessione?</string>
+    <string name="dlg_save_bookmark">Salvare le modifiche alle impostazioni della connessione?</string>
+    <string name="dlg_title_exit">Uscire dall\'app?</string>
+    <string name="dlg_msg_exit">Uscire davvero dall\'app?</string>
+    <string name="dlg_title_clear_cert_cache">Eliminare i certificati?</string>
+    <string name="dlg_msg_clear_cert_cache">Eliminare tutti i certificati salvati?</string>
+    <string name="debug_level">Livello di debug</string>
+    <string name="settings_debug">Impostazioni di debug</string>
+    <string name="settings_cat_experimental">Sperimentali</string>
+    <string name="settings_experimental_remoteapp">Finestre RemoteApp</string>
+    <string name="settings_experimental_remoteapp_summary">Mostra i programmi remoti come finestre separate invece di un desktop intero. Sperimentale, può essere instabile.</string>
+    <string name="experimental_feature_remoteapp">RemoteApp</string>
+    <string name="settings_experimental_camera">Reindirizzamento della fotocamera</string>
+    <string name="settings_experimental_camera_summary">Condivide una fotocamera del dispositivo con la sessione remota. Sperimentale, può essere instabile.</string>
+    <string name="experimental_feature_camera">Reindirizzamento della fotocamera</string>
+    <string name="dlg_title_experimental_feature">Funzione sperimentale</string>
+    <string name="dlg_msg_experimental_feature">%1$s è una funzione sperimentale. Per usarla, attivala nelle impostazioni Sperimentali.</string>
+    <string name="preference_title_client_name">Nome del client</string>
+    <string name="settings_ui_fit_rounded_corners">Adatta agli angoli arrotondati</string>
+    <string name="pref_title_theme">Tema dell\'app</string>
+    <string-array name="pref_theme_entries">
+        <item>Predefinito di sistema</item>
+        <item>Chiaro</item>
+        <item>Scuro</item>
+    </string-array>
+    <string name="settings_loadBalanceInfo">LoadBalanceInfo</string>
+    <!-- External display -->
+    <string name="select_display_title">Seleziona lo schermo</string>
+    <string name="display_main_screen">Schermo principale</string>
+    <!-- Print notifications -->
+    <string name="print_notif_channel">Lavori di stampa</string>
+    <string name="print_notif_title">Lavoro di stampa ricevuto</string>
+    <string name="print_notif_open">Apri</string>
+    <string name="print_notif_print">Stampa</string>
+    <string name="accessibility_keyboard_description">Invia al desktop remoto le scorciatoie della tastiera fisica (ad esempio il tasto Windows).</string>
+    <string name="pref_title_keyboard_accessibility">Scorciatoie della tastiera fisica</string>
+    <string name="pref_summary_keyboard_accessibility">Invia il tasto Windows e le scorciatoie di sistema al desktop remoto. Richiede l\'autorizzazione di accessibilità.</string>
+</resources>
