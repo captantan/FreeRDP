@@ -1142,5 +1142,10 @@ public class SessionActivity extends AppCompatActivity
 		{
 			onSessionDisconnected();
 		}
+
+		@Override public void relaunch(Intent intent)
+		{
+			onNewIntent(intent); // roadmap 6.2: a launch the app hands to this window itself
+		}
 	};
 }

@@ -9,6 +9,7 @@ package com.freerdp.freerdpcore.captantan;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -16,6 +17,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Display;
 
 import androidx.preference.PreferenceManager;
 
@@ -184,7 +186,7 @@ public final class SessionLauncher
 	}
 
 	/** A value of the window configuration in Configuration.toString(), or "?". */
-	private static String configValue(String text, String name)
+	static String configValue(String text, String name)
 	{
 		final int at = text.indexOf(name);
 		return (at < 0) ? "?" : text.substring(at + name.length()).split("[ ,}]", 2)[0];
@@ -229,47 +231,167 @@ public final class SessionLauncher
 
 	/**
 	 * Opens a connection that the connection list (or a shortcut, or a search) asks for. The
-	 * intent names it by connection reference; it must have no flags yet. If the connection has a
-	 * live session that a window shows, that window comes to the front. Otherwise the setting
-	 * decides between the session window and a new one, and the window shows the live session or
-	 * makes the connection.
+	 * intent names it by connection reference; it must have no flags yet. {@code options} may
+	 * name the display it is for (upstream's display question, "Open on"); else it is for the
+	 * display of {@code from}.
+	 *
+	 * <ul>
+	 * <li>A live session that a window shows: that window comes to the front. Package 6.2 (the
+	 * owner's choice): a launch from the connection list, or onto a display picked for it, brings
+	 * a session shown on another display to this one instead.</li>
+	 * <li>Otherwise the setting decides. A new window opens on the display, at the connection's
+	 * bounds for it. "This window" is the session window of that display (package 6.2: each
+	 * display has its own), else the window used last there, which becomes it: it is handed the
+	 * launch ({@link SessionWindow#deliver}); a display with no window gets a new session window,
+	 * a task of its own, at the session window's bounds for it.</li>
+	 * </ul>
+	 * Outside desktop windowing, a launch onto the launching activity's own display that no
+	 * session window there takes is a plain launch, as before package 6.2.
 	 */
 	public static void launch(Activity from, Intent intent, Bundle options)
 	{
+		final int asked = Displays.askedId(options);
+		final int display = (asked != Display.INVALID_DISPLAY) ? asked : Displays.idOf(from);
+		final boolean moves = (from instanceof HomeActivity) || asked != Display.INVALID_DISPLAY;
+		final String fromText = from.getLocalClassName() + " on " + Displays.of(from);
 		final SessionHost live = SessionRegistry.find(SessionWindow.launchKey(intent));
+		final boolean newWindow = opensInNewWindow(from);
+		boolean take = false;
 		if (live != null && live.getWindow() != null)
 		{
-			if (bringToFront(live.getWindow(), from.getLocalClassName()))
+			final SessionWindow shownIn = live.getWindow();
+			if (moves && !isOn(shownIn, display))
+			{
+				take = true;
+				Log.i(TAG, "move: " + live + ", shown in " + shownIn.getName() + " on " +
+				               Displays.of(shownIn.getActivity()) + ", goes to display " + display +
+				               " (a launch from " + fromText + ")");
+			}
+			else if (bringToFront(shownIn, fromText))
 				return;
 		}
 		// Package 6.1b: a session that is a tab of a window is shown in that window (unless the
-		// setting asks for a new window, which then takes it, as before).
+		// setting asks for a new window, which then takes it, as before). Package 6.2: a window
+		// on the display the launch is for.
 		final SessionWindow tabOf =
-		    (live != null && !opensInNewWindow(from)) ? SessionTabs.ownerOf(live) : null;
+		    (live != null && !newWindow && !take) ? SessionTabs.ownerOf(live) : null;
 		if (tabOf != null && !tabOf.getActivity().isFinishing() &&
-		    bringToFront(tabOf, from.getLocalClassName() + " (" + live + " is its tab)"))
+		    (!moves || isOn(tabOf, display)) &&
+		    bringToFront(tabOf, fromText + " (" + live + " is its tab)"))
 		{
 			tabOf.switchTo(live, "a launch from " + from.getLocalClassName());
 			return;
 		}
 		if (live != null)
 			intent.putExtra(SessionWindow.EXTRA_SESSION, live.getToken());
+		if (take)
+			intent.putExtra(SessionWindow.EXTRA_TAKE, true);
 
-		final boolean newWindow = opensInNewWindow(from);
-		intent.addFlags(newWindow ? newWindowFlags(from) : SessionWindow.LAUNCH_FLAGS);
-		Log.i(TAG, "launch from " + from.getLocalClassName() + ": " +
+		final boolean desktop = isDesktopWindowing(from);
+		final SessionWindow here = newWindow ? null : sessionWindowOn(display);
+		final boolean ownTask = !newWindow && here == null &&
+		                        (desktop || display != Displays.idOf(from));
+		Log.i(TAG, "launch from " + fromText + ": " +
 		               (live != null ? live.toString() : "new connection") + " opens in " +
-		               (newWindow ? "a new window" : "the session window") + " (setting " +
-		               getPlacement(from).stored + ", desktop windowing " +
-		               describeWindowing(from) + ")");
-		// A new desktop window opens where the connection's last one was (package 6.1); the
-		// session window, when none is open, where it was last (6.1b). An open session window
-		// is reached as it is: launch bounds would move it.
-		if (newWindow && isDesktopWindowing(from))
-			options = WindowBounds.forLaunch(from, intent, options);
-		else if (!newWindow && isDesktopWindowing(from) && SessionTabs.getWindows().isEmpty())
-			options = WindowBounds.forTabWindowLaunch(from, options);
+		               (newWindow  ? "a new window"
+		                : here != null ? (here.isOwnWindow() ? "the window used last there, "
+		                                                     : "the session window ") +
+		                                     here.getName()
+		                : ownTask      ? "a new session window"
+		                               : "the session window") +
+		               " on display " + display + " (setting " + getPlacement(from).stored +
+		               ", desktop windowing " + describeWindowing(from) + ", asked display " +
+		               Displays.asked(options) + ", session windows " + Displays.windows() + ")");
+		if (here != null)
+		{
+			bringToFront(here, fromText);
+			here.deliver(intent);
+			return;
+		}
+		if (newWindow)
+		{
+			// A new desktop window opens where the connection's last one was on that display
+			// (packages 6.1, 6.2).
+			intent.addFlags(newWindowFlags(from));
+			from.startActivity(intent, WindowBounds.forLaunch(from, intent, display, desktop));
+			return;
+		}
+		if (ownTask)
+		{
+			// Package 6.2: a task of its own, so that the launch does not reach a window on
+			// another display (a plain launch reaches the task Android finds first), where the
+			// session window was last on that display (6.1b).
+			intent.addFlags(newWindowFlags(from) & ~Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+			intent.putExtra(SessionWindow.EXTRA_SESSION_WINDOW, true);
+			from.startActivity(intent, WindowBounds.forTabWindowLaunch(from, display, desktop));
+			return;
+		}
+		intent.addFlags(SessionWindow.LAUNCH_FLAGS);
 		from.startActivity(intent, options);
+	}
+
+	/** Whether the window is on {@code display}. */
+	private static boolean isOn(SessionWindow window, int display)
+	{
+		return Displays.idOf(window.getActivity()) == display;
+	}
+
+	/**
+	 * Package 6.2: the window a "this window" launch for {@code display} goes to: the display's
+	 * session window (the one used last, if more); else, the owner's choice after the second run,
+	 * the window used last on the display, a window of its own, which then becomes the display's
+	 * session window ({@link SessionWindow#leaveFor}); null if the display has no window.
+	 */
+	private static SessionWindow sessionWindowOn(int display)
+	{
+		final List<SessionWindow> windows = SessionTabs.getWindows();
+		SessionWindow own = null;
+		for (int i = windows.size() - 1; i >= 0; i--)
+		{
+			final SessionWindow w = windows.get(i);
+			if (w.getActivity().isFinishing() || !isOn(w, display))
+				continue;
+			if (!w.isOwnWindow())
+				return w;
+			if (own == null)
+				own = w;
+		}
+		return own;
+	}
+
+	/**
+	 * Package 6.2, a tap on a connection in the list (upstream's ExternalDisplayManager, before
+	 * its display question). In desktop windowing (the owner's choice: no dialog) the connection
+	 * opens for the list's display, by {@link #launch}; another display is picked with "Open on"
+	 * in the connection's menu ({@link OpenOnMenu}). True then. Outside desktop windowing, as in
+	 * package 6.1: a window that shows the connection's session comes to the front (true); else
+	 * false, and upstream asks.
+	 */
+	public static boolean launchFromList(Activity from, String connectionReference)
+	{
+		if (!isDesktopWindowing(from))
+			return bringToFrontIfShown(from, connectionReference);
+		Log.i(TAG, "display question not asked (desktop windowing): for the list's " +
+		               Displays.of(from) + "; others with Open on in the connection's menu");
+		launch(from, intentFor(from, connectionReference), null);
+		return true;
+	}
+
+	/** Package 6.2: "Open on" in a connection's menu: opens it for {@code display}. */
+	static void launchOn(Activity from, String connectionReference, int display)
+	{
+		Log.i(TAG, "open on display " + display + ": " + connectionReference + " (asked from " +
+		               from.getLocalClassName() + " on " + Displays.of(from) + ")");
+		final ActivityOptions o = ActivityOptions.makeBasic();
+		o.setLaunchDisplayId(display);
+		launch(from, intentFor(from, connectionReference), o.toBundle());
+	}
+
+	private static Intent intentFor(Context context, String connectionReference)
+	{
+		final Intent intent = new Intent(context, SessionActivity.class);
+		intent.putExtra(SessionActivity.PARAM_CONNECTION_REFERENCE, connectionReference);
+		return intent;
 	}
 
 	/**
@@ -282,8 +404,12 @@ public final class SessionLauncher
 	{
 		final SessionHost live = SessionRegistry.find(connectionReference);
 		final SessionWindow shownIn = (live != null) ? live.getWindow() : null;
-		return shownIn != null && bringToFront(shownIn, from.getLocalClassName() + " (" + live +
-		                                                    " is open there)");
+		if (shownIn != null && bringToFront(shownIn, from.getLocalClassName() + " on " +
+		                                                 Displays.of(from) + " (" + live +
+		                                                 " is open there)"))
+			return true;
+		Displays.logPicker(from);
+		return false;
 	}
 
 	/**
@@ -311,14 +437,15 @@ public final class SessionLauncher
 			return;
 		final Intent intent = intentFor(from, host);
 		intent.addFlags(newWindowFlags(from));
-		Log.i(TAG, "open in new window: " + host + " (asked from " + askedFrom + "; was " +
+		Log.i(TAG, "open in new window: " + host + " (asked from " + askedFrom + " on " +
+		               Displays.of(from) + "; was " +
 		               (host.getWindow() != null ? "in " + host.getWindow().getName()
 		                                         : "in no window") +
 		               ")");
-		// A new desktop window opens where the connection's last one was (package 6.1).
-		final Bundle options =
-		    isDesktopWindowing(from) ? WindowBounds.forLaunch(from, host, null) : null;
-		from.startActivity(intent, options);
+		// A new desktop window opens where the connection's last one was (package 6.1), on the
+		// display of the window it is opened from (6.2, the owner's choice for the eject).
+		from.startActivity(intent, WindowBounds.forLaunch(from, host, Displays.idOf(from),
+		                                                  isDesktopWindowing(from)));
 	}
 
 	/**
@@ -358,7 +485,8 @@ public final class SessionLauncher
 					Log.i(TAG, "bring to front: " + window.getName() + " (" +
 					               (window.getHost() != null ? window.getHost().toString()
 					                                         : "no session") +
-					               ", task " + taskId + "), asked from " + askedFrom);
+					               ", task " + taskId + ", " + Displays.of(activity) +
+					               "), asked from " + askedFrom);
 					return true;
 				}
 				catch (IllegalArgumentException e)
@@ -392,6 +520,13 @@ public final class SessionLauncher
 			if (intent == null)
 				return;
 		}
-		from.startActivity(intent);
+		// Package 6.2: on the display of the window it is opened from, where a tap then opens the
+		// connection (the list's task moves there if Android lets it; "list: shown on" says).
+		final ActivityOptions o = ActivityOptions.makeBasic();
+		o.setLaunchDisplayId(Displays.idOf(from));
+		Log.i(TAG, "list asked for from " + from.getLocalClassName() + " on " + Displays.of(from) +
+		               (newConnection ? ", for a new connection" : ""));
+		from.startActivity(intent, Displays.idOf(from) != Display.INVALID_DISPLAY ? o.toBundle()
+		                                                                          : null);
 	}
 }

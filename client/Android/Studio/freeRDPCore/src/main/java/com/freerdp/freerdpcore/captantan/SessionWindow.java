@@ -93,6 +93,20 @@ public final class SessionWindow
 	 */
 	public static final String EXTRA_SESSION = "com.freerdp.freerdpcore.captantan.session";
 
+	/**
+	 * Package 6.2: boolean extra of a launch that makes a new task (FLAG_ACTIVITY_MULTIPLE_TASK)
+	 * for the session window of a display that has none, so that it is not taken for a window of
+	 * its own ({@link SessionLauncher#launch}).
+	 */
+	static final String EXTRA_SESSION_WINDOW = "com.freerdp.freerdpcore.captantan.session_window";
+
+	/**
+	 * Package 6.2: boolean extra of a launch that brings a session shown in a window on another
+	 * display to this one (the owner's choice for a tap in the connection list): the window it
+	 * reaches takes the session from the window that shows it ({@link #leaveFor}).
+	 */
+	static final String EXTRA_TAKE = "com.freerdp.freerdpcore.captantan.take";
+
 	/** What this class needs from the activity's private parts. Implemented in SessionActivity. */
 	public interface Ports
 	{
@@ -112,6 +126,12 @@ public final class SessionWindow
 
 		/** Upstream's onSessionDisconnected(): closes the window. */
 		void disconnected();
+
+		/**
+		 * Package 6.2: the activity's onNewIntent(), for a launch that the app hands to this
+		 * window itself ({@link #deliver}).
+		 */
+		void relaunch(Intent intent);
 	}
 
 	private static final String TAG = SessionRegistry.TAG;
@@ -119,6 +139,8 @@ public final class SessionWindow
 	private static final String STATE_SHOWN = "com.freerdp.freerdpcore.captantan.window.shown";
 	/** Saved state: whether the window was opened as a window of its own (package 6.1b). */
 	private static final String STATE_OWN = "com.freerdp.freerdpcore.captantan.window.own";
+	/** Saved state: the tokens of the window's tabs, for the window that replaces it (6.2). */
+	private static final String STATE_TABS = "com.freerdp.freerdpcore.captantan.window.tabs";
 	private static int nextNumber = 1;
 
 	private final String name = "w" + (nextNumber++);
@@ -139,18 +161,23 @@ public final class SessionWindow
 	/** System-key capture while the window has focus (package 5.2). */
 	private final KeyCaptureController keyCapture;
 	/** The session tabs in a desktop window's caption bar (package 6.1b). */
-	private final SessionTabStrip tabStrip;
+	private SessionTabStrip tabStrip; // package 6.2: a new one for another display's density
 	/** The connection statistics panel (package 7.1). */
 	private final StatsPanel stats;
 	/**
 	 * Package 6.1b: opened as a window of its own (a new window: "Open in new window", the eject,
 	 * or the "Open new connections" setting), not as the session window a plain launch reaches.
 	 * A window of its own remembers its bounds for its connection's bookmark (6.1); the session
-	 * window for the app ({@link WindowBounds#rememberTabWindow}).
+	 * window for the app ({@link WindowBounds#rememberTabWindow}). Package 6.2: a window of its own
+	 * that a plain launch reaches while no session window is open becomes the session window
+	 * ({@link #leaveFor}): that is what it is from then on.
 	 */
-	private final boolean ownWindow;
+	private boolean ownWindow;
 	/** The configuration's night bits the views were built with. */
 	private int night;
+	/** Package 6.2: the density and font scale the views were built with. */
+	private int densityDpi;
+	private float fontScale;
 
 	/** The window's trackpad mode (package 4.3). */
 	public TrackpadInput getTrackpad()
@@ -212,6 +239,8 @@ public final class SessionWindow
 		bar.watchKeyCapture(keyCapture);
 		this.night = activity.getResources().getConfiguration().uiMode &
 		             Configuration.UI_MODE_NIGHT_MASK;
+		this.densityDpi = activity.getResources().getConfiguration().densityDpi;
+		this.fontScale = activity.getResources().getConfiguration().fontScale;
 
 		final Intent shown = (savedInstanceState != null)
 		                         ? savedInstanceState.getParcelable(STATE_SHOWN)
@@ -220,13 +249,19 @@ public final class SessionWindow
 		this.ownWindow = (savedInstanceState != null)
 		                     ? savedInstanceState.getBoolean(STATE_OWN, false)
 		                     : launch != null &&
-		                           (launch.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0;
+		                           (launch.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0 &&
+		                           !launch.getBooleanExtra(EXTRA_SESSION_WINDOW, false);
 		if (shown != null)
 			activity.setIntent(shown);
 		Log.i(TAG, "window open: " + name + (shown != null ? " (recreated)" : "") +
-		               (ownWindow ? ", a window of its own" : ", the session window"));
-		// Its sessions as tabs (package 6.1b).
-		SessionTabs.opened(this);
+		               (ownWindow ? ", a window of its own" : ", the session window") + ", on " +
+		               Displays.where(activity) + ", desktop windowing " +
+		               SessionLauncher.describeWindowing(activity) + ", task " +
+		               activity.getTaskId());
+		// Its sessions as tabs (package 6.1b); a recreated window takes back its own (6.2).
+		SessionTabs.opened(this, (savedInstanceState != null)
+		                             ? savedInstanceState.getStringArray(STATE_TABS)
+		                             : null);
 		this.tabStrip = new SessionTabStrip(this);
 
 		// The switcher's button on upstream's floating toolbar (floating_toolbar.xml). The toolbar
@@ -407,7 +442,8 @@ public final class SessionWindow
 			return false;
 		}
 		final SessionWindow other = (target != null) ? target.getWindow() : null;
-		if (host != null && other != null && other != this)
+		if (host != null && other != null && other != this &&
+		    !intent.getBooleanExtra(EXTRA_TAKE, false))
 		{
 			// A session is shown in at most one window, and a launch that only names a session
 			// (the list, a shortcut, a notification) does not take it from the window that shows
@@ -416,9 +452,52 @@ public final class SessionWindow
 			if (SessionLauncher.bringToFront(other, "a launch that reached " + name))
 				return false;
 		}
+		becomeSessionWindowFor(intent);
 		release("window shows another session");
 		dropUnstarted();
 		return true;
+	}
+
+	/**
+	 * Package 6.2: a launch that the app hands to this window itself (the session window of the
+	 * display a launch is for, {@link SessionLauncher#launch}), as Android hands a launch that
+	 * reaches the window's task: through the activity's onNewIntent().
+	 */
+	void deliver(Intent intent)
+	{
+		if (destroyed || activity.isFinishing())
+			return;
+		Log.i(TAG, "launch handed to " + name + " (" + Displays.of(activity) + "): " +
+		               describe(intent));
+		ports.relaunch(intent);
+	}
+
+	/**
+	 * Package 6.2 (from the 6.1b review): a plain launch (not a new window) that reaches a window
+	 * of its own while its display has no session window makes it the session window of that
+	 * display: it collects the tabs of such launches, so it keeps the app's session window bounds
+	 * from now on, not its connection's.
+	 */
+	private void becomeSessionWindowFor(Intent intent)
+	{
+		if (!ownWindow || intent == null ||
+		    ((intent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0 &&
+		     !intent.getBooleanExtra(EXTRA_SESSION_WINDOW, false)))
+			return;
+		final int display = Displays.idOf(activity);
+		for (SessionWindow w : SessionTabs.getWindows())
+		{
+			if (w != this && !w.isOwnWindow() && Displays.idOf(w.getActivity()) == display)
+			{
+				Log.i(TAG, "window role: " + name + " stays a window of its own (a plain launch " +
+				               "reached it while " + w.getName() + " is the session window of " +
+				               Displays.of(activity) + ")");
+				return;
+			}
+		}
+		ownWindow = false;
+		Log.i(TAG, "window role: " + name + " is the session window of " + Displays.of(activity) +
+		               " now (a plain launch reached it and the display has no session window)");
 	}
 
 	/**
@@ -601,10 +680,8 @@ public final class SessionWindow
 	{
 		release("left for the connection list");
 		dropUnstarted();
-		final Intent list =
-		    activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
-		if (list != null)
-			activity.startActivity(list);
+		// on this window's display (package 6.2)
+		SessionLauncher.showConnectionList(activity, false);
 		activity.finish();
 	}
 
@@ -940,6 +1017,12 @@ public final class SessionWindow
 		if (host != null && host.isLive())
 			outState.putParcelable(STATE_SHOWN, SessionLauncher.intentFor(activity, host));
 		outState.putBoolean(STATE_OWN, ownWindow);
+		// Package 6.2: the tabs, for a window that replaces this one (SessionTabs.closed).
+		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
+		final String[] tokens = new String[tabs.size()];
+		for (int i = 0; i < tokens.length; i++)
+			tokens[i] = tabs.get(i).getToken();
+		outState.putStringArray(STATE_TABS, tokens);
 	}
 
 	/**
@@ -953,6 +1036,14 @@ public final class SessionWindow
 	public void onConfigurationChanged(Configuration newConfig)
 	{
 		resizer.onConfigurationChanged(newConfig);
+		if (!destroyed && (newConfig.densityDpi != densityDpi || newConfig.fontScale != fontScale))
+		{
+			final String what = densityDpi + " -> " + newConfig.densityDpi + " dpi, font scale " +
+			                    fontScale + " -> " + newConfig.fontScale;
+			densityDpi = newConfig.densityDpi;
+			fontScale = newConfig.fontScale;
+			onDensityChanged(what);
+		}
 		tabStrip.onConfigurationChanged();
 		final int nightNow = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		if (nightNow != night && !destroyed)
@@ -960,6 +1051,32 @@ public final class SessionWindow
 			night = nightNow;
 			onUiModeChanged();
 		}
+	}
+
+	/**
+	 * Package 6.2: the window moved to a display of another density (or the font scale changed,
+	 * which a move between displays also does). The window is not recreated (configChanges), so the
+	 * views that took their sizes in pixels when they were built would keep the old display's
+	 * sizes: they are built again. The tab strip is made anew; the session bar, the key bar, the
+	 * touch pointer and the statistics panel are inflated again; the touchpad's distances follow.
+	 */
+	private void onDensityChanged(String what)
+	{
+		final int at = tabStrip.discard();
+		tabStrip = new SessionTabStrip(this, at);
+		final View keyboard = activity.findViewById(R.id.extended_keyboard);
+		if (keyboard instanceof ExtendedKeyboardView)
+			((ExtendedKeyboardView)keyboard).rebuild(); // captantan fork method
+		touchPointerView.rebuild();                    // captantan fork method
+		bar.rebuild();
+		tabStrip.barButtonsChanged(); // the bar was inflated again
+		stats.rebuild();
+		trackpad.densityChanged();
+		if (host != null && bound)
+			host.replayPointer(activity);
+		Log.i(TAG, "density changed in " + name + " (" + what + ", " + Displays.of(activity) +
+		               "): tab strip made anew; session bar, key bar, touch pointer, statistics " +
+		               "and touchpad sizes rebuilt");
 	}
 
 	/**
@@ -1053,8 +1170,9 @@ public final class SessionWindow
 		destroyed = true;
 		SessionSwitcher.closeFor(activity);
 		release("window closed");
-		// Its other tabs go to the session window used last (package 6.1b).
-		SessionTabs.closed(this);
+		// Its other tabs go to the session window used last (package 6.1b), on the same display
+		// first; a window the system recreates keeps them for its successor (6.2).
+		SessionTabs.closed(this, activity.isFinishing());
 		tabStrip.onDestroy();
 		stats.onDestroy();
 		keyCapture.onDestroy();
@@ -1062,6 +1180,8 @@ public final class SessionWindow
 		bar.onDestroy();
 		dropUnstarted();
 		SessionRegistry.setFocus(this, false);
-		Log.i(TAG, "window closed: " + name);
+		Log.i(TAG, "window closed: " + name + " (" + Displays.of(activity) + ", finishing " +
+		               activity.isFinishing() + ", changing configurations " +
+		               activity.isChangingConfigurations() + ")");
 	}
 }

@@ -137,7 +137,7 @@ public final class SessionBar
 	private final Runnable hideOnTimeout = () -> hide("timeout " + (HIDE_AFTER_MS / 1000) + " s");
 	private final Runnable putAwayOnTimeout =
 	    () -> putSystemBarsAway("timeout " + (HIDE_AFTER_MS / 1000) + " s");
-	private final float density;
+	private float density; // package 6.2: again at a rebuild (another display's density)
 
 	private View bar;
 	private LinearLayout buttons;
@@ -400,6 +400,7 @@ public final class SessionBar
 	void rebuild()
 	{
 		closeDialog();
+		density = activity.getResources().getDisplayMetrics().density;
 		container.removeView(bar);
 		inflate();
 		rootColor = 0; // the theme's colours changed: apply them again
@@ -700,6 +701,14 @@ public final class SessionBar
 		fullScreenButton = bar.findViewById(R.id.captantan_bar_fullscreen);
 		cardRadius = ((MaterialCardView)bar).getRadius();
 		cardElevation = ((MaterialCardView)bar).getCardElevation();
+		// Package 6.2 (from the 7.1 review): the card is not clickable, so a press, a mouse or
+		// touchpad click, a wheel turn or hover on its padding between the buttons went on to the
+		// session view behind it and to the remote, as on the statistics card (StatsPanel). The
+		// card takes them; its buttons still get theirs first. SessionBarGestures sees every
+		// event before the views do and is not affected.
+		bar.setOnGenericMotionListener((v, ev) -> true);
+		bar.setOnHoverListener((v, ev) -> true);
+		bar.setOnTouchListener((v, ev) -> true);
 		bar.setVisibility(View.GONE);
 		container.addView(bar);
 		bindButtons();

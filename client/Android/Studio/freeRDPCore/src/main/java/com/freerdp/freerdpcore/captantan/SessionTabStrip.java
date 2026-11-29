@@ -28,6 +28,7 @@ import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
@@ -211,11 +212,21 @@ final class SessionTabStrip implements SessionRegistry.Listener
 	private final Rect excluded = new Rect();
 	private final Rect excludedTools = new Rect();
 	private String lastPlaceLog;
+	private final ViewTreeObserver.OnGlobalLayoutListener onLayout = () -> place("layout");
 	private String lastTabsLog;
 	private int lastTool = MotionEvent.TOOL_TYPE_UNKNOWN;
 	private int lastSource;
 
 	SessionTabStrip(SessionWindow window)
+	{
+		this(window, -1);
+	}
+
+	/**
+	 * Package 6.2: {@code at} is where the strip goes among the content's views (-1: on top), so
+	 * that a strip that replaces one ({@link #discard}) lies where that one lay.
+	 */
+	SessionTabStrip(SessionWindow window, int at)
 	{
 		this.window = window;
 		this.activity = window.getActivity();
@@ -291,8 +302,9 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		                                                ViewGroup.LayoutParams.MATCH_PARENT));
 		strip.setBackgroundColor(stripColor());
 		if (content != null)
-			content.addView(strip, new FrameLayout.LayoutParams(
-			                           ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
+			content.addView(strip, Math.min(at, content.getChildCount()),
+			                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0,
+			                                             Gravity.TOP));
 		strip.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> excludeLater());
 		tools.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> excludeLater());
 		scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> excludeLater());
@@ -300,8 +312,8 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		barButtonsChanged(); // the key capture and input mode buttons as the bar has them
 		SessionRegistry.addListener(this);
 		activity.getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(
-		    () -> place("layout"));
-		desktopMaybeChanged("window open");
+		    onLayout);
+		desktopMaybeChanged(at < 0 ? "window open" : "made anew for another density");
 	}
 
 	// ****************************************************************************
@@ -356,6 +368,26 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		destroyed = true;
 		SessionRegistry.removeListener(this);
 		window.getResizer().setTabStripTop(0);
+	}
+
+	/**
+	 * Package 6.2: the window moved to a display of another density or font scale. Every size
+	 * here was taken in pixels when the strip was built, so a new strip replaces this one; this
+	 * one leaves the window. Its place among the content's views, for the new one (-1: none).
+	 * The session's top inset stays as it is until the new strip is placed.
+	 */
+	int discard()
+	{
+		destroyed = true;
+		SessionRegistry.removeListener(this);
+		activity.getWindow().getDecorView().getViewTreeObserver().removeOnGlobalLayoutListener(
+		    onLayout);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+			strip.setSystemGestureExclusionRects(new ArrayList<>());
+		final int at = (content != null) ? content.indexOfChild(strip) : -1;
+		if (at >= 0)
+			content.removeView(strip);
+		return at;
 	}
 
 	@Override public void onSessionsChanged()

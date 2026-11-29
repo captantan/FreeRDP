@@ -45,7 +45,7 @@ final class TrackpadPointer
 	private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Path arrow = new Path();
-	private final float arrowScale;
+	private float arrowScale;
 
 	/** @param density the display's density: the default arrow is about 12 by 19 dp at zoom 1 */
 	TrackpadPointer(float density)
@@ -66,6 +66,12 @@ final class TrackpadPointer
 		arrow.lineTo(6.8f, 12.2f);
 		arrow.lineTo(12, 12.2f);
 		arrow.close();
+	}
+
+	/** Package 6.2: the window moved to a display of another density. */
+	void setDensity(float density)
+	{
+		arrowScale = density;
 	}
 
 	void set(int[] pixels, int width, int height, int hotX, int hotY)

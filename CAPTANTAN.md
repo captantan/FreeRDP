@@ -2258,7 +2258,7 @@ and a one-window default are the next package, not this one.
 
   | Key | Format | Notes |
   |---|---|---|
-  | `window_bounds` | `1;<left>,<top>,<right>,<bottom>;<w>x<h>;<dpi>` | format version, window bounds in display pixels (caption bar included), the display's size in pixels and density they were taken on |
+  | `window_bounds` | `1;<left>,<top>,<right>,<bottom>;<w>x<h>;<dpi>` | format version, window bounds in display pixels (caption bar included), the display's size in pixels and density they were taken on; since 6.2 format version 2, an entry per display (see External displays) |
 
   It is state, not a setting: kept under the bookmark's prefix with `ConnectionPrefs.getState` /
   `putState`, never on the options screen, kept by `saveAs` (an options save does not drop it), and
@@ -2289,7 +2289,8 @@ and a one-window default are the next package, not this one.
     **Merging:** keep it inside the activity; if upstream adds its own `<layout>`, keep one, with our
     minimum.
   - `ExternalDisplayManager.java`: two lines at the top of `launchSessionWithDisplayPicker`
-    (`SessionLauncher.bringToFrontIfShown`). **Merging:** keep them before any display question.
+    (`SessionLauncher.bringToFrontIfShown`; since 6.2 `launchFromList`, which calls it outside desktop
+    windowing). **Merging:** keep them before any display question.
 - Ours, changed: `SessionWindow` (title, bounds at stop and release, the connect hook, the window's own
   full screen), `SessionResizeController` (`connectWhenSized`, the caption check, bounds in the log),
   `SessionLauncher` (launch bounds, `bringToFrontIfShown`), `SessionBar` (full screen through
@@ -2676,6 +2677,173 @@ Back.
   - **Not run:** an RD Gateway (the round trip is then to the gateway), an external display (6.2),
     a reconnect after a network loss with the panel open, API 29.
 
+**External displays** (package 6.2)
+
+Session windows on the tablet with an external display attached: where a window opens, what a move
+between displays does to it, and what each display remembers.
+
+- **Measured** (2026-11-28, a log-only build, the tablet with an external display over USB-C, extended;
+  `captantan.*` at INFO):
+  - The external display is display 8, 2560x1440 at 160 dpi, a presentation display, freeform only
+    (desktop windowing cannot be turned off there). The tablet's own display is 2960x1848 at 280 dpi.
+    **Unplugged and plugged in again it is display 9**: a display's id is not stable.
+  - **A move between displays reconfigures the window, it is not recreated** (the session activity's
+    `configChanges` cover it): `changed [touchscreen screenSize density colorMode fontScale]; DISPLAY 0 ->
+    8`. The window keeps its size in dp, so its size in pixels follows the density (a 1601 px wide window
+    on the tablet is 914 px on the external display), and the font scale goes from 1.0 to 0.9. One resize
+    request per move; the automatic remote scale follows (125 % on the tablet, 100 % on the external
+    display). Key capture follows the focus, and the statistics and the pen channel go on.
+  - The caption bar's inset arrives stale after a move: 70 px (the tablet's 40 dp) for 30 to 50 ms on
+    the external display, then 40 px. The strip is placed again when the real one arrives.
+  - Unplugging moves the windows to the tablet (reconfigured, the pixel size kept). Plugged in again, the
+    system moves them back to the display by itself, under its new id.
+  - Upstream's display question (`ExternalDisplayManager`) came at every launch from the list, and **the
+    pick was lost** whenever stored bounds were used: `WindowBounds` (6.1) read the launch display under
+    `android:activity.launchDisplayId`, while ActivityOptions keeps it as `android.activity.launchDisplayId`
+    (a dot), so the options it built again had no display and the window opened on the list's display.
+  - **The caption bar after a move had the other display's sizes**: big icons in a thin pill on the
+    external display, small icons in a tall pill on the tablet. The tab strip, the session bar, the
+    statistics panel and the touchpad took the density once, when they were built; only the caption
+    bar's height comes from the system in the new display's pixels.
+  - The connection list is recreated when moved to the other display (its `configChanges` do not cover
+    it); harmless.
+  - Display metrics read through the application's context are wrong while the app's focus is on the
+    other display (display 0 read 2560x1440). Read a display through a context made from an activity, as
+    `WindowBounds` does; `Displays` logs both and is only a log.
+- **Where a window opens** (the owner's choices after the first run):
+  - **No display question in desktop windowing.** A tap on a connection opens it for the display the
+    list is on (`SessionLauncher.launchFromList`, called first in upstream's
+    `launchSessionWithDisplayPicker`). Outside desktop windowing upstream's question stays, its pick
+    now kept.
+  - **"Open on"** (`captantan/OpenOnMenu.java`, new): while a presentation display is attached, a
+    connection's menu in the list has "Open on" after "Connect", with the main screen and each such
+    display (the list's own marked "(this screen)"). It opens the connection as a tap would, for that
+    display.
+  - **"This window" is per display.** Each display has its own session window. A launch for a display
+    whose session window is open, or else (the owner's choice after the second run) the window used last
+    on that display, which then becomes the display's session window, is handed to that window by the
+    app itself
+    (`SessionWindow.deliver`, which runs the activity's `onNewIntent` through the window's ports): a
+    plain launch would reach whichever of the app's tasks Android finds first. A display without one
+    gets a new one, a task of its own (`NEW_DOCUMENT | MULTIPLE_TASK` with the extra
+    `com.freerdp.freerdpcore.captantan.session_window`, so it is not taken for a window of its own), at
+    the session window's bounds for that display. Outside desktop windowing a launch onto the
+    launching activity's own display that no session window takes stays a plain launch.
+  - **The eject** ("Open in new window") opens on the display of the window it comes from.
+  - **A session shown on another display moves.** A tap in the list (or "Open on") for a session that a
+    window on another display shows brings the session to this display: into its session window, or a
+    new window as the setting says (the extra `com.freerdp.freerdpcore.captantan.take` lets the window
+    take it from the one that shows it, which shows its next tab or closes). On the same display the
+    window comes to the front, as before. A notification or a shortcut still brings the window to the
+    front where it is.
+  - The connection list opens on the display of the window that asks for it ("+" on the tab strip, the
+    switcher's links, "Leave running"): Android moves the list's task to that display (seen both ways).
+  - A window of its own that a plain launch reaches becomes the session window of its display if that
+    display has none (the 6.1b review's rule, now per display); a closed window's tabs go to the session
+    window used last on the same display first (`SessionTabs.closed`).
+- **Built again for another density** (`SessionWindow.onConfigurationChanged`): when the density or the
+  font scale changes without a recreation (a move between displays), the tab strip is made anew in the
+  same place among the content's views (`SessionTabStrip.discard` and a new one), the session bar, the
+  key bar, the touch pointer and the statistics panel are inflated again (the same path as a light/dark
+  change), and the touchpad's distances (slop, scroll notch, the pointer's arrow) follow.
+- **Stored state** (formats of existing keys; the keys are unchanged):
+
+  | Key | Format | Notes |
+  |---|---|---|
+  | `window_bounds` (per bookmark) | `2;l,t,r,b;WxH;dpi[;l,t,r,b;WxH;dpi...]` | an entry per display, the one written last first, at most 4; a display is known by its size and density |
+  | `captantan_tab_window_bounds` (app-wide) | as `window_bounds` | the session windows of all displays share it, an entry per display |
+
+  Version 1 (`1;l,t,r,b;WxH;dpi`, 6.1 and 6.1b, released) is still read, as one entry, and is kept as an
+  entry of version 2 at the next write unless the same display's bounds replace it. A release before
+  6.2 reads a version 2 value as not readable and lets the system place the window.
+- **Also in this package** (no display needed, from the 6.1b and 7.1 reviews):
+  - `SessionTabs.closed` hands a closed window's tabs to a window on the same display first.
+  - A window that the system destroys without closing it (recreated) keeps its tabs for the window that
+    replaces it, which names them in its saved state (`com.freerdp.freerdpcore.captantan.window.tabs`); if
+    no window takes them back by the next turn of the UI thread, they are handed on as a closed window's.
+  - The role of a window of its own that a plain launch reaches follows what it has become (above).
+  - The native statistics look up the H.264 decoder only once the GFX channel's mux exists
+    (`captantan_stats_gfx_ready`, called from `android_freerdp.c` after upstream's
+    `gdi_graphics_pipeline_init`), not on a count of the channel's commands. If upstream's GFX init fails
+    before it makes the mux (out of memory), the flag is still set; upstream's own GFX code would fail
+    there too.
+  - The session bar's card takes presses, clicks and hover on its padding (overlay mode with a mouse or
+    touchpad let them fall through to the remote desktop, as the statistics card did in 7.1).
+- **Log** (INFO):
+  - `captantan.session`: `displays: id 0 (default), WxH px at D dpi (metrics D), WxH dp, max window ...,
+    windowing ..., on, 60 Hz, flags 0x...; id 8, ...` at start, `display added|removed|changed: ...` (no
+    names: they name the hardware); `launch from <activity> on display N: <session> opens in a new
+    window | the session window w<n> | the window used last there, w<n> | a new session window | the session
+    window on display N (setting
+    ..., asked display ..., session windows [w1 on display 0, ...])`; `display question not asked
+    (desktop windowing): ...`; `open on display N: ...`; `move: s<n>, shown in w<n> on display A, goes to
+    display B (...)`; `launch handed to w<n> (display N): ...`; `list asked for from ...`; `list:
+    created|shown on display N, bounds ...`, `list: configuration changed, DISPLAY a -> b, ...`; `window
+    open: ..., on display N, bounds ..., task N`; `window closed: w<n> (display N, finishing ...)`;
+    `window role: w<n> is the session window of display N now | stays a window of its own ...`; `tabs:
+    w<n> destroyed without closing ...`, `tabs: w<m> takes back N tab(s) of w<n> (recreated, display N)`,
+    `tabs: ... go to w<m> (display N, the same display | no session window on display N)`; `window bounds
+    stored: ... (<why>; display N, WxH at D dpi)`, `window bounds used for ...: ..., display N (WxH at D
+    dpi, N display(s) remembered)`, `window bounds ignored for ...: none stored for display N (...);
+    stored for ...`; `bring to front: w<n> (..., display N)`; `focus: w<n> (s<n>, display N)`; `display
+    picker from ... on display N: asks: the main screen or ...` (outside desktop windowing).
+  - `captantan.session`: `density changed in w<n> (280 -> 160 dpi, font scale 1.0 -> 0.9, display 8): tab
+    strip made anew; ...`; `captantan.bar`: `tab strip w<n>: ... (made anew for another density)`.
+  - `captantan.stats` (native): `gfx: channel ready, session 0x...`.
+- **Upstream files edited** (each marked `captantan fork`):
+  - `presentation/ExternalDisplayManager.java`: the line at the top of `launchSessionWithDisplayPicker`
+    calls `SessionLauncher.launchFromList` (was `bringToFrontIfShown`, 6.1). **Merging:** keep it first;
+    if upstream changes the question, its pick must still reach `SessionLauncher.launch` as the launch
+    display of the options.
+  - `utils/BookmarkListAdapter.java`: one line after the menu is inflated, `OpenOnMenu.addTo(menu, anchor,
+    refStr)`. **Merging:** keep it; `OpenOnMenu` relies on the ids `bookmark_connect`, `bookmark_edit`,
+    `bookmark_delete`, `bookmark_export` of `bookmark_context_menu.xml` and on upstream's string
+    `display_main_screen`.
+  - `presentation/SessionActivity.java`: `windowPorts.relaunch(intent)` calls `onNewIntent(intent)`.
+    **Merging:** keep it with the other ports. The session activity's `configChanges` must keep
+    `density`, `fontScale`, `touchscreen` and `colorMode`: without them a move between displays recreates
+    the window (the tabs then come back through its saved state, but that path has not been run on a
+    move).
+  - `cpp/android_freerdp.c`: `captantan_stats_gfx_ready(context, gfx)` after upstream's
+    `freerdp_client_OnChannelConnectedEventHandler` in the RDPGFX branch.
+- Ours, changed: `Displays` (new), `OpenOnMenu` (new), `SessionLauncher` (the placement above, the list's
+  display), `SessionWindow` (deliver, the extras, the role per display, the density rebuild, saved
+  tabs), `SessionTabs` (same display first, the tabs of a recreated window), `SessionTabStrip`
+  (`discard`, a new strip in place), `SessionBar`, `StatsPanel`, `TrackpadInput`, `TrackpadPointer`,
+  `DirectTouchDrag` (the density again), `WindowBounds` (format 2, the launch display, the display's own
+  minimum size), `HomeSessions` and `SessionRegistry` (display log lines), `captantan_stats.c/.h`,
+  `captantan_strings.xml`, the compile check.
+- **Tried and dropped:** keeping upstream's display question in desktop windowing (the owner: one more
+  dialog at every connect, and "this window" is the usual choice); a session window for the whole app
+  across displays (the owner chose one per display); bounds keyed by display id (ids change at a
+  replug).
+- **Device runs** (2026-11-28, the tablet, API 37, desktop windowing, with the external display over
+  USB-C; the GNOME and Windows hosts; three test builds; the table is in the pull request):
+  - **First build** (log only): the measurements above. Found: the display question's pick was ignored,
+    and the caption bar had the other display's sizes after a move.
+  - **Second build:** the caption bar right on both displays after moves both ways, again and again
+    (`density changed in w<n>` at each move); no display question; a connection from the list on the
+    external display opened there; "Open on" after "Connect", the list's display marked, opened on the
+    other display; a session shown on the other display moved to the list's (its old window showed its
+    next tab, or closed with none left); "+" on the strip brought the list to that window's display,
+    both ways; the eject stayed on its display; bounds remembered per display (`2 display(s)
+    remembered`); a closed window's tabs went to the window on the same display. Found: with a window of
+    its own on the external display (opened while the setting was "new window"), a "this window" launch
+    there made a new session window instead of using it.
+  - **Third build:** the tablet: launches for each display went to that display's session window
+    (`launch handed to w<n>`), a display without one got a new session window at its remembered
+    bounds (`2 display(s) remembered`), a closed window's tabs went to the other display's window
+    (`no session window on display 0`); unplugged with a session live and plugged in again (display 9,
+    then 10), the window came back on the external display by itself, focused there. The phone (no
+    desktop windowing, no external display): no display question, a plain launch into the session
+    window, "Leave running" back to the list, the next connection's window took the running session
+    as its tab, as before.
+  - **Not run:** the third build's fix on a device (a "this window" launch for a display with only a
+    window of its own: in both tries the display also had its session window); an RD Gateway; a
+    mirrored external display (this one extends only); a second external display; desktop windowing
+    turned off and on with sessions live (the external display has freeform only); a window recreated
+    by the system on a move (none was: the activity handles the change).
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -2780,6 +2948,15 @@ compile check runs on the merge.
      the new-window flags itself, so no flags on the intent, no `FLAG_ACTIVITY_MULTIPLE_TASK`, no launch for a
      result). A new place in upstream that starts `SessionActivity` from inside the app goes through
      `SessionLauncher.launch` too.
+   - Package 6.2 in upstream files: `ExternalDisplayManager.java` calls `SessionLauncher.launchFromList`
+     first in `launchSessionWithDisplayPicker` (in desktop windowing it launches and no question is asked;
+     a pick in upstream's question reaches `SessionLauncher.launch` as the options' launch display);
+     `BookmarkListAdapter.java` calls `OpenOnMenu.addTo` right after the bookmark menu is inflated (it
+     needs the ids `bookmark_connect`, `bookmark_edit`, `bookmark_delete`, `bookmark_export` and the
+     string `display_main_screen`); `SessionActivity.java`'s `windowPorts.relaunch` calls `onNewIntent`;
+     the session activity's `configChanges` keep `density`, `fontScale`, `touchscreen` and `colorMode`
+     (a move between displays is then a configuration change, not a recreation); `android_freerdp.c`
+     calls `captantan_stats_gfx_ready` after upstream's handler in the RDPGFX branch.
    - Package 2.2 in upstream files: `SessionActivity.java` keeps `savedInstanceState` in the
      `SessionWindow` constructor and the `onSaveInstanceState` override (if upstream adds its own
      `onSaveInstanceState`, call `window.onSaveInstanceState` from it); `HomeActivity.java` keeps

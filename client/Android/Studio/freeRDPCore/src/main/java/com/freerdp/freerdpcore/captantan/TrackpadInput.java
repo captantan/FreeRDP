@@ -118,8 +118,8 @@ public final class TrackpadInput
 	private final SessionView view;
 	private final ScrollView2D scrollView;
 	private final SessionInputManager input;
-	private final float density;
-	private final int slop;
+	private float density; // package 6.2: again when the window moves to another density
+	private int slop;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final TrackpadPointer pointer;
 	private final DirectTouchDrag directDrag;
@@ -178,6 +178,19 @@ public final class TrackpadInput
 		this.pointer = new TrackpadPointer(density);
 		this.directDrag = new DirectTouchDrag(this, view, scrollView, density, slop);
 		view.setTag(R.id.captantan_tag_trackpad, this);
+	}
+
+	/**
+	 * Package 6.2: the window moved to a display of another density. Distances in dp (the touch
+	 * slop, a scroll notch, the pointer's arrow) follow it.
+	 */
+	void densityChanged()
+	{
+		density = context.getResources().getDisplayMetrics().density;
+		slop = ViewConfiguration.get(context).getScaledTouchSlop();
+		pointer.setDensity(density);
+		directDrag.setDensity(density, slop);
+		view.invalidate();
 	}
 
 	// ****************************************************************************
