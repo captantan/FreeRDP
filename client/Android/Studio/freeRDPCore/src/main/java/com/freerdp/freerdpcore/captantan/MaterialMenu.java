@@ -53,7 +53,11 @@ import java.util.List;
 public final class MaterialMenu
 {
 	private static final int MIN_WIDTH_DP = 112;
-	private static final int MAX_WIDTH_DP = 280;
+	/**
+	 * Material's menus are 112 to 280 dp wide; the owner wants every label whole, so the widest
+	 * row decides, up to this share of the window's width.
+	 */
+	private static final float MAX_WINDOW_SHARE = 0.9f;
 
 	private MaterialMenu()
 	{
@@ -83,7 +87,7 @@ public final class MaterialMenu
 		popup.setAdapter(adapter);
 		popup.setModal(true);
 		popup.setDropDownGravity(Gravity.END);
-		popup.setContentWidth(adapter.measureWidth());
+		popup.setContentWidth(adapter.measureWidth(anchor.getRootView().getWidth()));
 		popup.setBackgroundDrawable(panel(c));
 		popup.setListSelector(selector(c));
 		popup.setOnItemClickListener((parent, view, position, id) -> {
@@ -211,8 +215,12 @@ public final class MaterialMenu
 			return false;
 		}
 
-		/** The widest row, within Material's menu widths. */
-		int measureWidth()
+		/**
+		 * The widest row with its whole label (the label is measured as text: in the row it
+		 * shares the width by weight, which measures as nothing), at least Material's 112 dp and
+		 * at most MAX_WINDOW_SHARE of the window.
+		 */
+		int measureWidth(int windowWidth)
 		{
 			final FrameLayout parent = new FrameLayout(context);
 			final int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -222,10 +230,29 @@ public final class MaterialMenu
 			{
 				row = getView(i, row, parent);
 				row.measure(unspecified, unspecified);
-				width = Math.max(width, row.getMeasuredWidth());
+				final TextView title = row.findViewById(R.id.captantan_menu_title);
+				final CharSequence text = title.getText();
+				final int label = (int)Math.ceil(
+				    title.getPaint().measureText(text, 0, text.length()) +
+				    title.getPaddingLeft() + title.getPaddingRight());
+				// 2 dp spare: a label exactly as wide as its text can still be ellipsized
+				int w = row.getPaddingLeft() + row.getPaddingRight() + label +
+				        ConnectionRows.dp(context, 2);
+				for (int id : new int[] { R.id.captantan_menu_icon, R.id.captantan_menu_more })
+				{
+					final View v = row.findViewById(id);
+					if (v.getVisibility() == View.GONE)
+						continue;
+					final ViewGroup.MarginLayoutParams lp =
+					    (ViewGroup.MarginLayoutParams)v.getLayoutParams();
+					w += lp.width + lp.getMarginStart() + lp.getMarginEnd();
+				}
+				width = Math.max(width, w);
 			}
-			return Math.max(ConnectionRows.dp(context, MIN_WIDTH_DP),
-			                Math.min(width, ConnectionRows.dp(context, MAX_WIDTH_DP)));
+			final int min = ConnectionRows.dp(context, MIN_WIDTH_DP);
+			final int max = windowWidth > 0 ? Math.round(windowWidth * MAX_WINDOW_SHARE)
+			                                : context.getResources().getDisplayMetrics().widthPixels;
+			return Math.max(min, Math.min(width, max));
 		}
 	}
 }
