@@ -2893,7 +2893,8 @@ mode since Google I/O 2026 (new work is in Compose).
   panel with large corners on `colorSurfaceContainer`, 48 dp rows with their icons, a rounded state
   layer, a chevron on a submenu, destructive items in the error colour. A choice runs through
   `MenuBuilder.performItemAction`, so the item's own listener and then the `PopupMenu`'s listener run
-  as before. Used by the row menu, the search bar's "more" and the tab menu. AppCompat's popup menu in
+  as before. A menu is as wide as its widest row, within Material's 112 to 280 dp. Used by the row
+  menu, the search bar's "more" and the tab menu. AppCompat's popup menu in
   Material 1.14's style (small corners, plain rows) looked older than the rest.
 - **Preference screens** (bookmark editor and sub-screens, app settings, RDP options). No preference
   XML, fragment or key is edited.

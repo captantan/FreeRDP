@@ -52,12 +52,9 @@ import java.util.List;
  */
 public final class MaterialMenu
 {
+	/** Material's menu widths: the widest row decides, between these two. */
 	private static final int MIN_WIDTH_DP = 112;
-	/**
-	 * Material's menus are 112 to 280 dp wide; the owner wants every label whole, so the widest
-	 * row decides, up to this share of the window's width.
-	 */
-	private static final float MAX_WINDOW_SHARE = 0.9f;
+	private static final int MAX_WIDTH_DP = 280;
 
 	private MaterialMenu()
 	{
@@ -217,8 +214,8 @@ public final class MaterialMenu
 
 		/**
 		 * The widest row with its whole label (the label is measured as text: in the row it
-		 * shares the width by weight, which measures as nothing), at least Material's 112 dp and
-		 * at most MAX_WINDOW_SHARE of the window.
+		 * shares the width by weight, which measures as nothing), from Material's 112 dp to its
+		 * 280 dp (only a longer label ends in an ellipsis), and never wider than the window.
 		 */
 		int measureWidth(int windowWidth)
 		{
@@ -250,8 +247,9 @@ public final class MaterialMenu
 				width = Math.max(width, w);
 			}
 			final int min = ConnectionRows.dp(context, MIN_WIDTH_DP);
-			final int max = windowWidth > 0 ? Math.round(windowWidth * MAX_WINDOW_SHARE)
-			                                : context.getResources().getDisplayMetrics().widthPixels;
+			int max = ConnectionRows.dp(context, MAX_WIDTH_DP);
+			if (windowWidth > 0)
+				max = Math.min(max, windowWidth);
 			return Math.max(min, Math.min(width, max));
 		}
 	}
