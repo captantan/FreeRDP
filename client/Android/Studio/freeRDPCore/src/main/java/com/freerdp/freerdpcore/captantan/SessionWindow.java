@@ -300,6 +300,7 @@ public final class SessionWindow
 		                             ? savedInstanceState.getStringArray(STATE_TABS)
 		                             : null);
 		this.tabStrip = new SessionTabStrip(this);
+		TabDrag.install(this); // package 8.1: a tab dragged from another window lands here
 		this.page = new ConnectionPage(this);
 
 		// The switcher's button on upstream's floating toolbar (floating_toolbar.xml). The toolbar
@@ -931,6 +932,12 @@ public final class SessionWindow
 	 * it and comes to the front. If this window showed it, it shows its next tab, or closes if it
 	 * was its only one (as for the eject).
 	 */
+	/** Package 8.1 (TabDrag): whether this window's tab strip is at {@code x, y} (window px). */
+	boolean tabStripUnder(int x, int y)
+	{
+		return tabStrip != null && tabStrip.isUnder(x, y);
+	}
+
 	void moveTab(SessionHost tab, SessionWindow to, String askedFrom)
 	{
 		if (destroyed || to == null || to == this || to.destroyed || tab == null ||
@@ -1438,6 +1445,7 @@ public final class SessionWindow
 		destroyed = true;
 		SessionSwitcher.closeFor(activity);
 		ClosePrompts.windowClosing(this);
+		TabDrag.uninstall(this);
 		release("window closed");
 		// Its other tabs go to the session window used last (package 6.1b), on the same display
 		// first; a window the system recreates keeps them for its successor (6.2).

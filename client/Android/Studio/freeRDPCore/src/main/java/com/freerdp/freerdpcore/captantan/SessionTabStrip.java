@@ -124,7 +124,9 @@ import java.util.Map;
  * <p><b>Tabs.</b> A tap or click shows the tab's session in this window ({@link
  * SessionWindow#switchTo}); its close control disconnects it after asking, as the switcher and
  * the bar do; a long press or a right click opens its menu: "Open in new window" (the eject,
- * {@link SessionLauncher#openInNewWindow}; not for a window's only tab) and "Disconnect". "+"
+ * {@link SessionLauncher#openInNewWindow}; not for a window's only tab), "Move to window" for
+ * each other session window (8.1) and "Disconnect"; a press that moves picks the tab up, to drop
+ * it on another window or out of this one ({@link TabDrag}, 8.1). "+"
  * opens the connection list for a new connection, as the switcher's "New connection". A tab
  * shows a connecting session with a small progress ring and one waiting for an answer
  * (certificate, login) with the error icon; its tooltip (mouse) says the state in words. The
@@ -368,6 +370,17 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		lightCaption = null;
 		barButtonsChanged(); // the bar was inflated again
 		refresh("ui mode changed");
+	}
+
+	/** Package 8.1 (TabDrag): whether the strip is shown at {@code x, y} (window pixels). */
+	boolean isUnder(int x, int y)
+	{
+		if (destroyed || strip.getVisibility() != View.VISIBLE || strip.getHeight() == 0)
+			return false;
+		final int[] at = new int[2];
+		strip.getLocationInWindow(at);
+		return x >= at[0] && x < at[0] + strip.getWidth() && y >= at[1] &&
+		    y < at[1] + strip.getHeight();
 	}
 
 	void onDestroy()
@@ -856,9 +869,11 @@ final class SessionTabStrip implements SessionRegistry.Listener
 			});
 			view.addView(close, new LinearLayout.LayoutParams(dp(CLOSE_DP), dp(CLOSE_DP)));
 
+			// Package 8.1: a press that moves picks the tab up, to another window (TabDrag).
+			final TabDrag.Starter drag = new TabDrag.Starter(window, view, host);
 			view.setOnTouchListener((v, ev) -> {
 				noteTool(ev);
-				return false;
+				return drag.onTouch(ev);
 			});
 			view.setOnClickListener(v -> {
 				if (host == window.getHost())

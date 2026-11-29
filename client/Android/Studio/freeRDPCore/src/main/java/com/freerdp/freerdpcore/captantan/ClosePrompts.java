@@ -36,7 +36,8 @@ import java.util.List;
  * is not asked first, so the question comes after ({@link #afterClose}). The window's sessions have
  * gone to the session window used last on the same display (package 6.1b), which asks "Keep" or
  * "Disconnect"; with no such window, but one on another display, that one asks "Leave running" or
- * "Disconnect"; with no session window left, a small dialog of its own ({@link
+ * "Disconnect". In desktop windowing neither is asked (the owner, after the fourth test build:
+ * too much there; the sessions stay as tabs). With no session window left, a small dialog of its own ({@link
  * ClosePromptActivity}) asks "Close all sessions?" if any session is still running. That one is
  * opened while the last window pauses on its way out ({@link #windowFinishing}): once it is gone,
  * Android does not let the app open it. If it does not appear, the question is an alert in the
@@ -178,6 +179,19 @@ final class ClosePrompts
 		final SessionWindow asker = (heir != null && open.contains(heir))
 		                                ? heir
 		                                : open.get(open.size() - 1);
+		// In desktop windowing the other windows are on screen beside it, with their tabs: the
+		// owner found a question each time too much. Its sessions go on as tabs of the heir (6.1b);
+		// "Move to window" and dragging a tab (TabDrag) move them. "Close all sessions?" still
+		// comes when the last window closes.
+		if (SessionLauncher.isDesktopWindowing(asker.getActivity()))
+		{
+			Log.i(TAG, "close: " + closed.getName() + " closed with " + moved.size() +
+			               " session(s) running; desktop windowing, nothing asked (" +
+			               (asker == heir ? "they are tabs of " + asker.getName()
+			                              : "they are in no window") +
+			               "): " + moved);
+			return;
+		}
 		askInWindow(asker, closed, moved, asker == heir);
 	}
 
