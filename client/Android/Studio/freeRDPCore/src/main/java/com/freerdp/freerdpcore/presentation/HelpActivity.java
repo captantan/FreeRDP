@@ -61,6 +61,7 @@ public class HelpActivity extends AppCompatActivity
 			}
 		});
 
+		com.freerdp.freerdpcore.captantan.ThemedPages.attach(mWebView); // captantan fork: theme colours
 		populate();
 	}
 
