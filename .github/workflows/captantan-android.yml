@@ -485,6 +485,15 @@ jobs:
             grep -rqF "@+id/$id" freeRDPCore/src/main/res/layout/home.xml freeRDPCore/src/main/res/layout/bookmark_list_item.xml || fail "upstream's list layouts lost the id $id that captantan/ConnectionList and ConnectionRows restyle"
           done
           echo "connection list: classes, layouts, icons, strings, log strings, hooks and upstream ids present"
+          # The touch pointer's and the extended keyboard's fixed colours, overridden in the app
+          # module with theme colours for light and dark (7.2b): each override is a file in both
+          # configurations, where upstream's were values.
+          unzip -l "$REL" | awk '{print $4}' > "$RUNNER_TEMP/release-files.txt"
+          for c in tp_button_bg tp_icon tp_accent tp_on_accent tp_close kbd_bar_bg kbd_panel_bg kbd_key_bg kbd_key_chrome kbd_key_chrome_text kbd_key_on kbd_text kbd_led_off kbd_led_on kbd_led_locked; do
+            n=$(grep -cE "^res/color[^/]*/$c\.xml\$" "$RUNNER_TEMP/release-files.txt" || true)
+            [ "$n" -ge 2 ] || fail "the theme override of @color/$c is not in both configurations of the APK ($n found)"
+          done
+          echo "touch pointer and extended keyboard: theme colours in light and dark"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"
