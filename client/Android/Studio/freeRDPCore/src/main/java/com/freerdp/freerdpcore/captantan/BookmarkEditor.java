@@ -16,6 +16,8 @@
 // - Save on an incomplete bookmark no longer offers to discard it. Upstream showed "Cancel without
 //   saving?" whose most prominent button, "Cancel", closed the editor and dropped every change.
 //   Save now only says what is missing and leaves the editor open; Back keeps upstream's question.
+// - (7.2b) "Credentials" opens one dialog with the three fields (captantan/CredentialsDialog)
+//   instead of upstream's screen with a dialog per field.
 
 package com.freerdp.freerdpcore.captantan;
 
@@ -94,7 +96,10 @@ public final class BookmarkEditor
 		{
 			// Runs after Fragment.onCreate, where PreferenceFragmentCompat inflates its screen.
 			if (f instanceof PreferenceFragmentCompat)
+			{
 				maskPasswords((PreferenceFragmentCompat)f);
+				CredentialsDialog.hook((PreferenceFragmentCompat)f); // 7.2b: one dialog
+			}
 		}
 
 		@Override public void onFragmentStarted(@NonNull FragmentManager fm, @NonNull Fragment f)
