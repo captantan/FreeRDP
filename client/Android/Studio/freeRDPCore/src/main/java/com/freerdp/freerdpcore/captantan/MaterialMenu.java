@@ -10,6 +10,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -84,9 +85,15 @@ public final class MaterialMenu
 		popup.setAdapter(adapter);
 		popup.setModal(true);
 		popup.setDropDownGravity(Gravity.END);
-		popup.setContentWidth(adapter.measureWidth(anchor.getRootView().getWidth()));
+		final Drawable selector = selector(c);
+		// The list keeps the selector's insets as padding on both sides (AbsListView adds the
+		// selector's padding to its own): the rows are narrower than the panel by that much.
+		final Rect inset = new Rect();
+		selector.getPadding(inset);
 		popup.setBackgroundDrawable(panel(c));
-		popup.setListSelector(selector(c));
+		popup.setContentWidth(
+		    adapter.measureWidth(anchor.getRootView().getWidth(), inset.left + inset.right));
+		popup.setListSelector(selector);
 		popup.setOnItemClickListener((parent, view, position, id) -> {
 			final MenuItem item = items.get(position);
 			popup.dismiss();
@@ -217,7 +224,7 @@ public final class MaterialMenu
 		 * shares the width by weight, which measures as nothing), from Material's 112 dp to its
 		 * 280 dp (only a longer label ends in an ellipsis), and never wider than the window.
 		 */
-		int measureWidth(int windowWidth)
+		int measureWidth(int windowWidth, int listPadding)
 		{
 			final FrameLayout parent = new FrameLayout(context);
 			final int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -233,7 +240,7 @@ public final class MaterialMenu
 				    title.getPaint().measureText(text, 0, text.length()) +
 				    title.getPaddingLeft() + title.getPaddingRight());
 				// 2 dp spare: a label exactly as wide as its text can still be ellipsized
-				int w = row.getPaddingLeft() + row.getPaddingRight() + label +
+				int w = listPadding + row.getPaddingLeft() + row.getPaddingRight() + label +
 				        ConnectionRows.dp(context, 2);
 				for (int id : new int[] { R.id.captantan_menu_icon, R.id.captantan_menu_more })
 				{

@@ -37,7 +37,8 @@ import java.util.List;
  * <li>each item gets its icon, and the menu is drawn as a Material 3 menu ({@link MaterialMenu})
  * at the end of the row's options button;
  * <li>"Open on", with an external display ({@link OpenOnMenu#addTo});
- * <li>Delete asks first, naming the connection; only "Delete" deletes, through upstream's
+ * <li>Delete is last (Material's place for a destructive item) and asks first, naming the
+ * connection; only "Delete" deletes, through upstream's
  * {@link HomeViewModel#deleteBookmark} (what upstream's own handler calls), so the fork's
  * per-connection settings go with it as before. Upstream deleted on the menu tap.
  * </ul>
@@ -69,6 +70,16 @@ public final class ConnectionMenu
 			final MenuItem item = menu.getItem(i);
 			if (item.hasSubMenu())
 				item.setIcon(R.drawable.captantan_ic_display);
+		}
+
+		// Material puts a destructive item last (upstream's order has Share after it).
+		final MenuItem old = menu.findItem(R.id.bookmark_delete);
+		if (old != null)
+		{
+			final CharSequence title = old.getTitle();
+			menu.removeItem(R.id.bookmark_delete);
+			menu.add(Menu.NONE, R.id.bookmark_delete, Menu.NONE, title)
+			    .setIcon(R.drawable.captantan_ic_delete);
 		}
 
 		final MenuItem delete = menu.findItem(R.id.bookmark_delete);
