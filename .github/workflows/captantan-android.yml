@@ -519,6 +519,24 @@ jobs:
           grep -qF 'import androidx.appcompat.app.AlertDialog; // captantan fork' "$SRC/presentation/SessionDialogs.java" || fail "SessionDialogs is back on android.app.AlertDialog"
           if grep -q 'new AlertDialog.Builder' "$SRC/presentation/SessionDialogs.java"; then fail "SessionDialogs builds a dialog without MaterialAlertDialogBuilder"; fi
           echo "settings, credentials dialog, themed pages, connecting dialog: classes, resources and hooks present"
+          # Connection list as the new-tab page (roadmap 8.1): the session window's page, its tab
+          # on the strip, the launch extras, HomeActivity's forward (its hook first in onCreate, the
+          # session window's task affinity, a theme that draws nothing), the log strings that make
+          # each transition checkable, and no launch of HomeActivity left in the fork's code.
+          grep -qaF "Lcom/freerdp/freerdpcore/captantan/ConnectionPage;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/ConnectionPage"
+          for r in string/captantan_tab_page string/captantan_tab_page_close style/Theme.Captantan.Forward; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          for k in com.freerdp.freerdpcore.captantan.page com.freerdp.freerdpcore.captantan.page_search com.freerdp.freerdpcore.captantan.window.page 'page: ' ' shows the connection list (' ' hides the connection list (' "'s tab becomes " ' closes the connection list (' 'Back: ' 'entry: ' 'list asked for in ' ' (its connection list)' 'waits for the insets of ' 'quick connect from the search field (Enter)' 'they belong to no window until it '; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the new-tab page (8.1)"
+          done
+          awk '/super.onCreate\(savedInstanceState\);/{getline a; getline b; print a; print b; exit}' "$SRC/presentation/HomeActivity.java" | grep -qF 'captantan.HomeSessions.forward(this)' || fail "HomeActivity.onCreate no longer forwards to the session window right after super.onCreate (captantan/HomeSessions.forward)"
+          awk '/presentation.HomeActivity"/,/>/' aFreeRDP/src/main/AndroidManifest.xml > "$RUNNER_TEMP/home-activity.txt"
+          grep -qF 'android:taskAffinity="com.freerdp.session"' "$RUNNER_TEMP/home-activity.txt" || fail "HomeActivity lost the session window's task affinity (the launcher icon would open a second task)"
+          grep -qF 'android:theme="@style/Theme.Captantan.Forward"' "$RUNNER_TEMP/home-activity.txt" || fail "HomeActivity lost the theme that draws nothing"
+          grep -qF 'android:taskAffinity="com.freerdp.session"' freeRDPCore/src/main/AndroidManifest.xml || fail "SessionActivity's task affinity changed; HomeActivity's must stay the same"
+          if grep -n 'HomeActivity.class' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/*.java; then fail "fork code launches HomeActivity again; the connection list is the session window's page (8.1)"; fi
+          echo "new-tab page: class, resources, extras, HomeActivity's forward, affinity, theme and log strings present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

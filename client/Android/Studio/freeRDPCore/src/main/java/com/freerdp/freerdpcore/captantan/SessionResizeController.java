@@ -485,6 +485,7 @@ public final class SessionResizeController implements DisplayControl.Listener
 		final SessionHost session = pendingSession;
 		if (pendingConnect == null || session == null)
 			return;
+		if (!SessionLauncher.isDesktopWindowing(activity))
 		{
 			finishConnect("not a desktop window" + (insetsWhy != null ? ", " + insetsWhy : ""));
 			return;
