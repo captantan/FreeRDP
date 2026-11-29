@@ -3306,7 +3306,17 @@ an `it` locale in the resources and the Italian About page.
 - Upstream changes `about_page/about.html`: carry the change into `it_about_page/` (prose
   translated, licence text copied).
 
-**Device results:** to be filled in after the run with the owner.
+**Device results** (2026-11-29, the test build of this package, SHA-256 `6be6157b...2b644`, on the
+foldable phone and the tablet, both Android 17; the app set to Italian by the owner in the system's
+per-app language setting, which offered English and Italian): the owner went through the app in
+Italian and found nothing that truncates or reads wrong. One question, about "LoadBalanceInfo":
+it is one word in English too (the name of the `.rdp` field), and stays as it is. No rewording or
+layout change was needed. Not run: a device whose system language is Italian without the per-app
+setting, Android 12 and earlier (no per-app setting there; the system language decides), and the
+other upstream languages (none ships complete). Package 8.1's two new strings
+(`captantan_tab_page`, `captantan_tab_page_close`) were not merged yet when this was written:
+whichever of 8.1 and 8.2 lands second adds their Italian ("Nuova connessione", "Chiudi l'elenco
+delle connessioni"); the check names them.
 
 ## Package and version scheme
 
