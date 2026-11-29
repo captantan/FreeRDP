@@ -501,6 +501,23 @@ jobs:
             [ "$n" -ge 2 ] || fail "the theme override of @color/$c is not in both configurations of the APK ($n found)"
           done
           echo "touch pointer and extended keyboard: theme colours in light and dark"
+          # The rest of 7.2b: preference screens (theme overlay, switches, rounded groups), the
+          # editor's credentials in one dialog, the About/help/notices pages in theme colours, the
+          # connecting dialog in Material form; and the hooks in upstream's files that reach them.
+          for c in SettingsStyle CredentialsDialog ThemedPages; do
+            grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
+          done
+          for r in style/ThemeOverlay.Captantan.Preference layout/captantan_preference_checkbox layout/captantan_preference_switch layout/captantan_credentials_dialog id/captantan_credentials_password; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          grep -qF '<item name="preferenceTheme">@style/ThemeOverlay.Captantan.Preference</item>' aFreeRDP/src/main/res/values/captantan_theme.xml || fail "Theme.Captantan no longer names the fork's preference theme"
+          grep -qF 'captantan.SettingsStyle.install(this)' "$SRC/application/GlobalApp.java" || fail "GlobalApp no longer installs captantan/SettingsStyle"
+          grep -qF 'captantan.ThemedPages.attach(mWebView)' "$SRC/presentation/AboutActivity.java" || fail "AboutActivity no longer attaches captantan/ThemedPages"
+          grep -qF 'captantan.ThemedPages.style(this, html)' "$SRC/presentation/AboutActivity.java" || fail "AboutActivity no longer styles its page with captantan/ThemedPages"
+          grep -qF 'captantan.ThemedPages.attach(mWebView)' "$SRC/presentation/HelpActivity.java" || fail "HelpActivity no longer attaches captantan/ThemedPages"
+          grep -qF 'import androidx.appcompat.app.AlertDialog; // captantan fork' "$SRC/presentation/SessionDialogs.java" || fail "SessionDialogs is back on android.app.AlertDialog"
+          if grep -q 'new AlertDialog.Builder' "$SRC/presentation/SessionDialogs.java"; then fail "SessionDialogs builds a dialog without MaterialAlertDialogBuilder"; fi
+          echo "settings, credentials dialog, themed pages, connecting dialog: classes, resources and hooks present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

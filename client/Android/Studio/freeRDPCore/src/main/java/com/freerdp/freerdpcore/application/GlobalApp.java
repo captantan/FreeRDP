@@ -150,6 +150,8 @@ public class GlobalApp extends Application implements LibFreeRDP.EventListener
 		com.freerdp.freerdpcore.captantan.SessionRegistry.init(this);
 		// captantan fork: the keep-alive service and the session notifications (roadmap 2.3)
 		com.freerdp.freerdpcore.captantan.SessionKeeper.init(this);
+		// captantan fork: preference screens in the connection list's form (roadmap 7.2b)
+		com.freerdp.freerdpcore.captantan.SettingsStyle.install(this);
 
 		printJobMonitor = new PrintJobMonitor(file -> PrintNotificationHelper.notify(this, file));
 		printJobMonitor.startWatching();
