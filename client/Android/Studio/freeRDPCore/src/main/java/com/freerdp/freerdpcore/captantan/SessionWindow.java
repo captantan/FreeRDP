@@ -228,6 +228,8 @@ public final class SessionWindow
 	private boolean started = false;
 	private boolean destroyed = false;
 	private AlertDialog backDialog;
+	/** Package 8.1: closing was asked about already, nothing more to ask (ClosePrompts). */
+	boolean closeAsked;
 	private SessionState blank;
 	/** This window's own full screen, in a desktop window (package 6.1, {@link FullScreen}). */
 	private boolean ownFullScreen = false;
@@ -833,22 +835,18 @@ public final class SessionWindow
 	}
 
 	/**
-	 * The page closes (Back on it, its tab's ×): in a desktop window the window shows the tab it
-	 * showed before, else another of its tabs; with none, or outside desktop windowing, the
-	 * window closes (its sessions go on).
+	 * The page closes (Back on it in a desktop window, its tab's ×, a connection opened from it in
+	 * another window): the window shows the tab it showed before, else another of its tabs; with
+	 * none the window closes.
 	 */
 	void closePage(String why)
 	{
 		if (destroyed || !page.isShown())
 			return;
-		SessionHost back = null;
-		if (SessionLauncher.isDesktopWindowing(activity))
-		{
-			final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
-			back = (beforePage != null && tabs.contains(beforePage)) ? beforePage
-			       : tabs.isEmpty()                                  ? null
-			                                                         : tabs.get(tabs.size() - 1);
-		}
+		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
+		final SessionHost back = (beforePage != null && tabs.contains(beforePage))
+		                             ? beforePage
+		                             : (tabs.isEmpty() ? null : tabs.get(tabs.size() - 1));
 		if (back != null)
 		{
 			Log.i(TAG, "page: " + name + " closes the connection list (" + why + "), back to " +
@@ -856,8 +854,14 @@ public final class SessionWindow
 			switchTo(back, "the connection list closed");
 			return;
 		}
+		closeWindow(why);
+	}
+
+	/** Package 8.1: the window closes from its page (with nothing to show, or after Back). */
+	private void closeWindow(String why)
+	{
 		Log.i(TAG, "page: " + name + " closes the connection list (" + why + "): the window " +
-		               "closes, " + SessionRegistry.getSessions().size() + " session(s) go on");
+		               "closes, " + SessionRegistry.getSessions().size() + " session(s) live");
 		activity.finish();
 	}
 
@@ -1319,9 +1323,10 @@ public final class SessionWindow
 		final SessionHost shownNow = host;
 		if (shownNow == null)
 		{
-			// Package 8.1: the page. An open search closes first; then the page closes (back to
-			// a tab in a desktop window, else the window closes), asking first if upstream's
-			// "ask on exit" setting is on, as upstream's list did.
+			// Package 8.1: the page. An open search closes first; then in a desktop window with
+			// tabs the page closes (back to a tab). Else the window closes: if sessions would go
+			// on, it asks first (ClosePrompts); if not, as upstream's list did, it asks only if
+			// upstream's "ask on exit" setting is on.
 			if (page.onBack())
 				return true;
 			if (!page.isShown())
@@ -1329,23 +1334,29 @@ public final class SessionWindow
 				activity.finish(); // a window still opening
 				return true;
 			}
-			if (com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity.getAskOnExit(
-			        activity) &&
-			    !(SessionLauncher.isDesktopWindowing(activity) &&
-			      !SessionTabs.tabsOf(this).isEmpty()))
+			if (SessionLauncher.isDesktopWindowing(activity) &&
+			    !SessionTabs.tabsOf(this).isEmpty())
 			{
-				if (backDialog != null && backDialog.isShowing())
-					return true;
+				closePage("Back");
+				return true;
+			}
+			if (backDialog != null && backDialog.isShowing())
+				return true;
+			if (ClosePrompts.askBeforeClosing(this, () -> closeWindow("Back")))
+				return true;
+			if (com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity.getAskOnExit(
+			        activity))
+			{
 				backDialog = new MaterialAlertDialogBuilder(activity)
 				                 .setTitle(R.string.dlg_title_exit)
 				                 .setMessage(R.string.dlg_msg_exit)
-				                 .setPositiveButton(R.string.yes, (d, w) -> closePage("Back"))
+				                 .setPositiveButton(R.string.yes, (d, w) -> closeWindow("Back"))
 				                 .setNegativeButton(R.string.no, null)
 				                 .create();
 				backDialog.show();
 				return true;
 			}
-			closePage("Back");
+			closeWindow("Back");
 			return true;
 		}
 		// An open statistics panel closes first (package 7.1).
@@ -1368,6 +1379,7 @@ public final class SessionWindow
 			return;
 		destroyed = true;
 		SessionSwitcher.closeFor(activity);
+		ClosePrompts.windowClosing(this);
 		release("window closed");
 		// Its other tabs go to the session window used last (package 6.1b), on the same display
 		// first; a window the system recreates keeps them for its successor (6.2).

@@ -130,6 +130,15 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- captantan fork: "Close all sessions?" after the last session window closed (roadmap 8.1,
+             captantan/ClosePrompts.java); a dialog with no window behind it -->
+        <activity
+            android:name="com.freerdp.freerdpcore.captantan.ClosePromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Captantan.Prompt" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

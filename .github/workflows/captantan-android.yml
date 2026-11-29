@@ -536,7 +536,20 @@ jobs:
           grep -qF 'android:theme="@style/Theme.Captantan.Forward"' "$RUNNER_TEMP/home-activity.txt" || fail "HomeActivity lost the theme that draws nothing"
           grep -qF 'android:taskAffinity="com.freerdp.session"' freeRDPCore/src/main/AndroidManifest.xml || fail "SessionActivity's task affinity changed; HomeActivity's must stay the same"
           if grep -n 'HomeActivity.class' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/*.java; then fail "fork code launches HomeActivity again; the connection list is the session window's page (8.1)"; fi
-          echo "new-tab page: class, resources, extras, HomeActivity's forward, affinity, theme and log strings present"
+          # Closing a window while sessions run asks about them (8.1, the owner's review): Back on
+          # the list first, a window the system closed afterwards, the last one "Close all sessions?".
+          for c in ClosePrompts ClosePromptActivity; do
+            grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
+          done
+          for r in string/captantan_close_all_title string/captantan_close_window_title string/captantan_close_moved_title string/captantan_close_keep style/Theme.Captantan.Prompt; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          for k in 'close: ' "'s connection list asks first (" ' was the last session window, ' ' session(s) running; ' '"Close all sessions?" shown ('; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the close questions (8.1)"
+          done
+          grep -qF 'captantan.ClosePromptActivity' aFreeRDP/src/main/AndroidManifest.xml || fail "the manifest lacks ClosePromptActivity"
+          grep -qF 'ClosePrompts.afterClose(' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/SessionTabs.java || fail "SessionTabs.closed no longer asks about a closed window's sessions"
+          echo "new-tab page: class, resources, extras, HomeActivity's forward, affinity, theme, close questions and log strings present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

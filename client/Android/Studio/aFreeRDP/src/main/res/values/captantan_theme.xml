@@ -107,4 +107,15 @@
         <item name="windowNoTitle">true</item>
     </style>
 
+    <!-- captantan fork (roadmap 8.1): ClosePromptActivity, a dialog with no window behind it -->
+    <style name="Theme.Captantan.Prompt" parent="Theme.Main">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
 </resources>

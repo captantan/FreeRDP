@@ -32,7 +32,8 @@ import java.util.Map;
  * window's page and in the switcher), until a session window opens with no other on its display,
  * which takes every session no window has ({@link #opened}). Before 8.1 they went to a window on
  * another display. Closing an ejected window puts its session back as a tab of the window on the
- * same display, as before.</li>
+ * same display, as before. Package 8.1: the window that takes them, or another, then asks
+ * whether to keep them ({@link ClosePrompts}).</li>
  * <li>Package 6.2: a window that the system destroys without closing it (recreated for a change
  * it does not handle itself) keeps its tabs for the window that replaces it, which names them in
  * its saved state ({@link #opened} with their tokens). Package 8.1: if no window takes them back
@@ -157,7 +158,10 @@ final class SessionTabs
 			handler.post(() -> notTakenBack(window));
 			return;
 		}
-		handOn(window, display, left, window.getName() + " closed " + how);
+		final SessionWindow heir =
+		    handOn(window, display, left, window.getName() + " closed " + how);
+		// Package 8.1: a closed window's sessions do not go on unnoticed (ClosePrompts).
+		ClosePrompts.afterClose(window, heir, left);
 	}
 
 	/** A recreated window's tabs that no new window took back this turn: in no window (8.1). */
@@ -183,8 +187,8 @@ final class SessionTabs
 		SessionRegistry.changed();
 	}
 
-	private static void handOn(SessionWindow window, int display, List<SessionHost> left,
-	                           String what)
+	private static SessionWindow handOn(SessionWindow window, int display, List<SessionHost> left,
+	                                    String what)
 	{
 		final SessionWindow heir = heirFor(display);
 		for (SessionHost h : left)
@@ -197,7 +201,7 @@ final class SessionTabs
 				owners.remove(h);
 		}
 		if (left.isEmpty())
-			return;
+			return heir;
 		Log.i(TAG, "tabs: " + what + ", " + left.size() + " tab(s) " +
 		               (heir != null ? "go to " + heir.getName() + " (" +
 		                                   Displays.of(heir.getActivity()) + ", the same display)"
@@ -205,6 +209,7 @@ final class SessionTabs
 		                                   display + ")") +
 		               ": " + left);
 		SessionRegistry.changed();
+		return heir;
 	}
 
 	/**
