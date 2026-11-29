@@ -12,7 +12,7 @@
 package com.freerdp.freerdpcore.presentation;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog; // captantan fork: Material dialogs (roadmap 7.2b)
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
@@ -66,7 +66,7 @@ public class SessionDialogs
 		this.activity = activity;
 		this.cancelListener = cancelListener;
 
-		dlgVerifyCertificate = new AlertDialog.Builder(activity)
+		dlgVerifyCertificate = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
 		                           .setTitle(R.string.dlg_title_verify_certificate)
 		                           .setPositiveButton(android.R.string.yes,
 		                                              (dialog, which) -> {
@@ -89,7 +89,7 @@ public class SessionDialogs
 		                           .create();
 
 		userCredView = activity.getLayoutInflater().inflate(R.layout.credentials, null, true);
-		dlgUserCredentials = new AlertDialog.Builder(activity)
+		dlgUserCredentials = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
 		                         .setView(userCredView)
 		                         .setTitle(R.string.dlg_title_credentials)
 		                         .setPositiveButton(android.R.string.ok,
@@ -112,7 +112,7 @@ public class SessionDialogs
 		                         .setCancelable(false)
 		                         .create();
 
-		dlgExperimental = new AlertDialog.Builder(activity)
+		dlgExperimental = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
 		                      .setTitle(R.string.dlg_title_experimental_feature)
 		                      .setPositiveButton(R.string.menu_app_settings,
 		                                         (dialog, which) -> {
@@ -279,7 +279,7 @@ public class SessionDialogs
 		content.setPadding(pad, pad, pad, pad);
 		content.setGravity(Gravity.CENTER_VERTICAL);
 
-		ProgressBar progressBar = new ProgressBar(activity);
+		ProgressBar progressBar = new com.google.android.material.progressindicator.CircularProgressIndicator(activity); // captantan fork
 		progressBar.setIndeterminate(true);
 		content.addView(progressBar,
 		                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -292,7 +292,7 @@ public class SessionDialogs
 		textParams.leftMargin = pad;
 		content.addView(messageView, textParams);
 
-		progressDialog = new AlertDialog.Builder(activity)
+		progressDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
 		                     .setTitle(title)
 		                     .setView(content)
 		                     .setNegativeButton(android.R.string.cancel,
