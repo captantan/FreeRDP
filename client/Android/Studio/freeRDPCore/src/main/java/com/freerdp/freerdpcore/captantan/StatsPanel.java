@@ -7,6 +7,7 @@
 package com.freerdp.freerdpcore.captantan;
 
 import android.os.Handler;
+import android.text.TextUtils;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
@@ -28,8 +29,10 @@ import com.freerdp.freerdpcore.domain.BookmarkBase;
 import com.freerdp.freerdpcore.presentation.SessionActivity;
 import com.freerdp.freerdpcore.services.LibFreeRDP;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -420,17 +423,24 @@ final class StatsPanel
 		// Round trip: the device's kernel, on the connection's TCP socket.
 		if (now.has(ConnectionStats.FLAG_TCP))
 		{
-			final StringBuilder sb = new StringBuilder(ms(now.v[ConnectionStats.TCP_RTT_US]));
-			sb.append(" (TCP");
+			final List<String> detail = new ArrayList<>();
+			detail.add(activity.getString(R.string.captantan_stats_tcp));
 			if (now.has(ConnectionStats.FLAG_GATEWAY))
-				sb.append(", to the gateway");
+				detail.add(activity.getString(R.string.captantan_stats_to_gateway));
 			if (now.has(ConnectionStats.FLAG_TCP_MIN_RTT))
-				sb.append(", lowest ").append(ms(now.v[ConnectionStats.TCP_MIN_RTT_US]));
-			sb.append(", ± ").append(ms(now.v[ConnectionStats.TCP_RTTVAR_US])).append(')');
+				detail.add(activity.getString(R.string.captantan_stats_lowest,
+				                              ms(now.v[ConnectionStats.TCP_MIN_RTT_US])));
+			detail.add(activity.getString(R.string.captantan_stats_variation,
+			                              ms(now.v[ConnectionStats.TCP_RTTVAR_US])));
+			final List<String> parts = new ArrayList<>();
+			parts.add(activity.getString(R.string.captantan_stats_with_detail,
+			                             ms(now.v[ConnectionStats.TCP_RTT_US]), list(detail)));
 			final long resent = now.v[ConnectionStats.TCP_RETRANSMITS];
 			if (resent > 0)
-				sb.append(", ").append(resent).append(" resent");
-			set(Row.RTT, sb.toString());
+				parts.add(activity.getResources().getQuantityString(
+				    R.plurals.captantan_stats_resent, (int)Math.min(resent, Integer.MAX_VALUE),
+				    resent));
+			set(Row.RTT, list(parts));
 		}
 		else
 			set(Row.RTT, none);
@@ -438,14 +448,18 @@ final class StatsPanel
 		// The server's own measure, if it sends one.
 		if (now.has(ConnectionStats.FLAG_NET_RESULT))
 		{
-			final StringBuilder sb = new StringBuilder();
-			sb.append("average ").append(now.v[ConnectionStats.NET_AVERAGE_RTT]).append(" ms");
+			final List<String> parts = new ArrayList<>();
+			parts.add(activity.getString(R.string.captantan_stats_average,
+			                             activity.getString(R.string.captantan_stats_ms_whole,
+			                                                now.v[ConnectionStats.NET_AVERAGE_RTT])));
 			if (now.v[ConnectionStats.NET_BASE_RTT] >= 0)
-				sb.append(", lowest ").append(now.v[ConnectionStats.NET_BASE_RTT]).append(" ms");
+				parts.add(activity.getString(R.string.captantan_stats_lowest,
+				                             activity.getString(R.string.captantan_stats_ms_whole,
+				                                                now.v[ConnectionStats.NET_BASE_RTT])));
 			if (now.v[ConnectionStats.NET_BANDWIDTH] >= 0)
-				sb.append(", ").append(rate(now.v[ConnectionStats.NET_BANDWIDTH] * 1000.0));
-			sb.append(", ").append(age(now.v[ConnectionStats.NET_AGE_MS]));
-			set(Row.SERVER, sb.toString());
+				parts.add(rate(now.v[ConnectionStats.NET_BANDWIDTH] * 1000.0));
+			parts.add(age(now.v[ConnectionStats.NET_AGE_MS]));
+			set(Row.SERVER, list(parts));
 		}
 		else
 			set(Row.SERVER, none);
@@ -453,7 +467,7 @@ final class StatsPanel
 		// Graphics: the codecs of the last second, frames, the decoder.
 		if (!now.has(ConnectionStats.FLAG_GFX))
 		{
-			set(Row.GRAPHICS, "no graphics channel");
+			set(Row.GRAPHICS, activity.getString(R.string.captantan_stats_no_gfx));
 			set(Row.FRAMES, none);
 		}
 		else if (!now.has(ConnectionStats.FLAG_GFX_COUNTS))
@@ -463,42 +477,51 @@ final class StatsPanel
 		}
 		else
 		{
-			final String codecs = now.codecs(before, "idle");
-			set(Row.GRAPHICS, codecs != null ? codecs : "no picture yet");
+			final String codecs =
+			    now.codecs(before, activity.getString(R.string.captantan_stats_idle));
+			set(Row.GRAPHICS,
+			    codecs != null ? codecs : activity.getString(R.string.captantan_stats_no_picture));
 			final Double fps = before != null ? now.framesPerSecond(before) : null;
 			if (fps == null)
 				set(Row.FRAMES, "…");
 			else
 			{
 				final long waiting = now.v[ConnectionStats.GFX_UNACKED];
-				set(Row.FRAMES, String.format(Locale.ROOT, "%.0f /s", fps) +
-				                    (waiting > 0 ? ", " + waiting + " not acknowledged" : ""));
+				final String rate = activity.getString(R.string.captantan_stats_fps, fps);
+				set(Row.FRAMES,
+				    waiting > 0
+				        ? list(Arrays.asList(rate, activity.getResources().getQuantityString(
+				                                       R.plurals.captantan_stats_unacknowledged,
+				                                       (int)Math.min(waiting, Integer.MAX_VALUE),
+				                                       waiting)))
+				        : rate);
 			}
 		}
 		set(Row.DECODER, decoder(now, none));
+		final String inAll = activity.getString(R.string.captantan_stats_in_all,
+		                                        bytes(now.v[ConnectionStats.IN_BYTES]));
+		final String outAll = activity.getString(R.string.captantan_stats_in_all,
+		                                         bytes(now.v[ConnectionStats.OUT_BYTES]));
 
 		if (before != null)
 		{
-			set(Row.RECEIVED, rate(now.bitsPerSecond(before, ConnectionStats.IN_BYTES)) + ", " +
-			                      bytes(now.v[ConnectionStats.IN_BYTES]) + " in all");
-			set(Row.SENT, rate(now.bitsPerSecond(before, ConnectionStats.OUT_BYTES)) + ", " +
-			                  bytes(now.v[ConnectionStats.OUT_BYTES]) + " in all");
+			set(Row.RECEIVED,
+			    list(Arrays.asList(rate(now.bitsPerSecond(before, ConnectionStats.IN_BYTES)), inAll)));
+			set(Row.SENT,
+			    list(Arrays.asList(rate(now.bitsPerSecond(before, ConnectionStats.OUT_BYTES)), outAll)));
 		}
 		else
 		{
-			set(Row.RECEIVED, "…, " + bytes(now.v[ConnectionStats.IN_BYTES]) + " in all");
-			set(Row.SENT, "…, " + bytes(now.v[ConnectionStats.OUT_BYTES]) + " in all");
+			set(Row.RECEIVED, list(Arrays.asList("…", inAll)));
+			set(Row.SENT, list(Arrays.asList("…", outAll)));
 		}
 
 		final String protocol = now.protocol();
-		final StringBuilder security = new StringBuilder(protocol != null ? protocol : none);
+		final List<String> security = new ArrayList<>();
+		security.add(protocol != null ? protocol : none);
 		if (now.has(ConnectionStats.FLAG_TLS) && !now.tlsVersion.isEmpty())
-		{
-			security.append(", ").append(now.tlsVersion);
-			if (!now.cipher.isEmpty())
-				security.append(' ').append(now.cipher);
-		}
-		set(Row.SECURITY, security.toString());
+			security.add(now.cipher.isEmpty() ? now.tlsVersion : now.tlsVersion + " " + now.cipher);
+		set(Row.SECURITY, list(security));
 	}
 
 	private void set(Row row, String text)
@@ -508,20 +531,26 @@ final class StatsPanel
 			t.setText(text);
 	}
 
-	private static String decoder(ConnectionStats now, String none)
+	private String decoder(ConnectionStats now, String none)
 	{
 		if (now.decoder.isEmpty())
-			return now.has(ConnectionStats.FLAG_GFX) ? "no H.264 picture yet" : none;
+			return now.has(ConnectionStats.FLAG_GFX)
+			    ? activity.getString(R.string.captantan_stats_no_h264_picture)
+			    : none;
 		final String mediaCodec = "MediaCodec ";
 		if (now.decoder.startsWith(mediaCodec))
 		{
 			final String name = now.decoder.substring(mediaCodec.length());
 			final Boolean hardware = ConnectionStats.isHardware(name);
-			return "MediaCodec, " + name +
-			    (hardware == null ? "" : hardware ? ", hardware" : ", software");
+			final List<String> parts = new ArrayList<>(Arrays.asList("MediaCodec", name));
+			if (hardware != null)
+				parts.add(activity.getString(hardware ? R.string.captantan_stats_hardware
+				                                      : R.string.captantan_stats_software));
+			return list(parts);
 		}
 		if (now.decoder.equals("OpenH264"))
-			return "OpenH264, software";
+			return list(Arrays.asList("OpenH264",
+			                          activity.getString(R.string.captantan_stats_software)));
 		return now.decoder;
 	}
 
@@ -530,20 +559,20 @@ final class StatsPanel
 	{
 		final BookmarkBase bookmark = host.getBookmark();
 		if (bookmark == null)
-			return "set by the link";
+			return activity.getString(R.string.captantan_stats_asked_link);
 		final BookmarkBase.PerformanceFlags flags = bookmark.getActivePerformanceFlags();
 		if (!flags.getGfx())
-			return "GFX off (bookmark)";
+			return activity.getString(R.string.captantan_stats_asked_gfx_off);
 		if (!flags.getH264() || !LibFreeRDP.hasH264Support())
-			return "GFX without H.264 (bookmark)";
+			return activity.getString(R.string.captantan_stats_asked_no_h264_flag);
 		switch (ConnectionPrefs.load(activity, bookmark.getId()).getGraphicsMode())
 		{
 			case AVC420:
 				return "AVC420";
 			case NO_H264:
-				return "no H.264";
+				return activity.getString(R.string.captantan_stats_asked_no_h264);
 			default:
-				return "best (AVC444 first)";
+				return activity.getString(R.string.captantan_stats_asked_best);
 		}
 	}
 
@@ -551,10 +580,13 @@ final class StatsPanel
 	{
 		final int w = host.getWidth();
 		final int h = host.getHeight();
-		final String size = (w > 0 && h > 0) ? w + " × " + h : "…";
+		final String size =
+		    (w > 0 && h > 0) ? activity.getString(R.string.captantan_stats_size, w, h) : "…";
 		final int scale = RemoteScale.desktopPercent(
 		    activity, host, activity.getResources().getConfiguration().densityDpi);
-		return scale > 0 ? size + ", scale " + scale + " %" : size;
+		return scale > 0
+		    ? list(Arrays.asList(size, activity.getString(R.string.captantan_stats_scale, scale)))
+		    : size;
 	}
 
 	private void logSources(ConnectionStats now)
@@ -586,42 +618,53 @@ final class StatsPanel
 		return host != null ? "s" + host.getId() : "no session";
 	}
 
-	private static String ms(long micros)
+	// Values in words and units from resources (7.2b, the owner asked for them to be
+	// translatable); numbers in the user's locale.
+
+	/** Parts of one value, "a, b, c" in the language's list form. */
+	private String list(List<String> parts)
+	{
+		return TextUtils.join(activity.getString(R.string.captantan_stats_separator), parts);
+	}
+
+	private String ms(long micros)
 	{
 		final double ms = micros / 1000.0;
-		return String.format(Locale.ROOT, ms < 10 ? "%.1f ms" : "%.0f ms", ms);
+		return activity.getString(ms < 10 ? R.string.captantan_stats_ms_fine
+		                                  : R.string.captantan_stats_ms,
+		                          ms);
 	}
 
-	private static String rate(double bitsPerSecond)
+	private String rate(double bitsPerSecond)
 	{
 		if (bitsPerSecond >= 1e6)
-			return String.format(Locale.ROOT, "%.1f Mbit/s", bitsPerSecond / 1e6);
+			return activity.getString(R.string.captantan_stats_mbit, bitsPerSecond / 1e6);
 		if (bitsPerSecond >= 1e3)
-			return String.format(Locale.ROOT, "%.0f kbit/s", bitsPerSecond / 1e3);
-		return String.format(Locale.ROOT, "%.0f bit/s", bitsPerSecond);
+			return activity.getString(R.string.captantan_stats_kbit, bitsPerSecond / 1e3);
+		return activity.getString(R.string.captantan_stats_bit, bitsPerSecond);
 	}
 
-	private static String bytes(long count)
+	private String bytes(long count)
 	{
 		if (count < 0)
 			return "–";
 		if (count >= 1_000_000_000L)
-			return String.format(Locale.ROOT, "%.2f GB", count / 1e9);
+			return activity.getString(R.string.captantan_stats_gb, count / 1e9);
 		if (count >= 1_000_000L)
-			return String.format(Locale.ROOT, "%.1f MB", count / 1e6);
+			return activity.getString(R.string.captantan_stats_mb, count / 1e6);
 		if (count >= 1_000L)
-			return String.format(Locale.ROOT, "%.0f kB", count / 1e3);
-		return count + " B";
+			return activity.getString(R.string.captantan_stats_kb, count / 1e3);
+		return activity.getString(R.string.captantan_stats_b, count);
 	}
 
-	private static String age(long ms)
+	private String age(long ms)
 	{
 		final long s = ms / 1000;
 		if (s < 60)
-			return s + " s ago";
+			return activity.getString(R.string.captantan_stats_age_s, s);
 		if (s < 3600)
-			return (s / 60) + " min ago";
-		return (s / 3600) + " h ago";
+			return activity.getString(R.string.captantan_stats_age_min, s / 60);
+		return activity.getString(R.string.captantan_stats_age_h, s / 3600);
 	}
 
 	private int textAppearance(int attr)

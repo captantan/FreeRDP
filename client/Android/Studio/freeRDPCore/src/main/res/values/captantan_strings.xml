@@ -330,4 +330,52 @@
     <string name="captantan_list_delete_title">Delete %1$s?</string>
     <string name="captantan_list_delete_title_unnamed">Delete this connection?</string>
     <string name="captantan_list_delete_message">Its settings and saved password are deleted with it. This can\'t be undone.</string>
+    <!-- The statistics panel's values (package 7.1; in resources since 7.2b). Codec, protocol and
+         decoder names stay as they are. -->
+    <string name="captantan_stats_separator">", "</string>
+    <!-- a value with details in brackets: "12 ms (TCP, lowest 9 ms, ± 2 ms)" -->
+    <string name="captantan_stats_with_detail">%1$s (%2$s)</string>
+    <string name="captantan_stats_tcp">TCP</string>
+    <string name="captantan_stats_to_gateway">to the gateway</string>
+    <string name="captantan_stats_lowest">lowest %1$s</string>
+    <string name="captantan_stats_variation">± %1$s</string>
+    <string name="captantan_stats_average">average %1$s</string>
+    <plurals name="captantan_stats_resent">
+        <item quantity="one">%d resent</item>
+        <item quantity="other">%d resent</item>
+    </plurals>
+    <string name="captantan_stats_no_gfx">no graphics channel</string>
+    <string name="captantan_stats_no_picture">no picture yet</string>
+    <!-- after a codec's name when nothing was drawn in the last second -->
+    <string name="captantan_stats_idle">idle</string>
+    <string name="captantan_stats_fps">%1$.0f /s</string>
+    <plurals name="captantan_stats_unacknowledged">
+        <item quantity="one">%d not acknowledged</item>
+        <item quantity="other">%d not acknowledged</item>
+    </plurals>
+    <string name="captantan_stats_no_h264_picture">no H.264 picture yet</string>
+    <string name="captantan_stats_hardware">hardware</string>
+    <string name="captantan_stats_software">software</string>
+    <string name="captantan_stats_asked_link">set by the link</string>
+    <string name="captantan_stats_asked_gfx_off">GFX off (bookmark)</string>
+    <string name="captantan_stats_asked_no_h264_flag">GFX without H.264 (bookmark)</string>
+    <string name="captantan_stats_asked_no_h264">no H.264</string>
+    <string name="captantan_stats_asked_best">best (AVC444 first)</string>
+    <string name="captantan_stats_size">%1$d × %2$d</string>
+    <string name="captantan_stats_scale">scale %1$d %%</string>
+    <!-- bytes so far: "12.3 MB in all" -->
+    <string name="captantan_stats_in_all">%1$s in all</string>
+    <string name="captantan_stats_ms_fine">%1$.1f ms</string>
+    <string name="captantan_stats_ms">%1$.0f ms</string>
+    <string name="captantan_stats_ms_whole">%1$d ms</string>
+    <string name="captantan_stats_mbit">%1$.1f Mbit/s</string>
+    <string name="captantan_stats_kbit">%1$.0f kbit/s</string>
+    <string name="captantan_stats_bit">%1$.0f bit/s</string>
+    <string name="captantan_stats_gb">%1$.2f GB</string>
+    <string name="captantan_stats_mb">%1$.1f MB</string>
+    <string name="captantan_stats_kb">%1$.0f kB</string>
+    <string name="captantan_stats_b">%1$d B</string>
+    <string name="captantan_stats_age_s">%1$d s ago</string>
+    <string name="captantan_stats_age_min">%1$d min ago</string>
+    <string name="captantan_stats_age_h">%1$d h ago</string>
 </resources>
