@@ -2955,6 +2955,27 @@ mode since Google I/O 2026 (new work is in Compose).
   `aFreeRDP/src/main/res/values-v31/captantan_theme.xml` sets the dynamic ones (the system's tokens on
   Android 14 and later); `values-night-v31/captantan_theme.xml` (new) keeps Material's dark theme,
   which is right. **Check again when Material is updated**; the compile check asserts the override.
+- **Device runs** (2026-11-28 and 29, the tablet (API 37, desktop windowing, touchpad and keyboard,
+  the external display over USB-C) and the phone (foldable, monochrome system colours); the owner
+  operated both; the GNOME and Windows hosts; five test builds; the table is in the pull request):
+  - **Iterations:** the list on the tablet looked right at once. Found on the phone: purple text and
+    icons on the containers (the Material bug above). Then: the three-dot menus looked older than the
+    rest (now `MaterialMenu`); the menus were all 112 dp wide (a label sized by weight measures as
+    nothing); still "Conn…" (the list adds its selector's insets to its own padding, now counted);
+    Delete moved last in the row menu.
+  - **Final build** (`c94916796`): the owner ran every check and found nothing wrong: each restyled
+    screen in light and dark with dynamic colour on both devices; the phone folded and unfolded; the
+    tablet in a full window and in a narrow and a wide desktop window, with touch, mouse and keyboard;
+    a bookmark added, edited (stored values unchanged), shared and deleted (Delete asks first); a
+    connection from the list in each "Open new connections" setting; in a session the sheet's scale
+    dropdown and its hidden controls, the statistics, the touch pointer and extended keyboard colours,
+    the connecting dialog; the external display (the list moved across, "Open on", a "this window"
+    launch with an ejected window). The fork's log lines recorded during the runs (`captantan.*`) had
+    no warning or error.
+  - **Not run:** a second language (the statistics strings are in resources, but nothing is
+    translated yet); the log of the final build's external-display run was not recorded (the tablet's
+    wireless debugging had dropped), so the 6.2 "this window" fix is confirmed by the owner's eye, not
+    by its `launch handed to` line.
 
 **Upstream files edited** (each line marked `captantan fork`), and how to merge them:
 
