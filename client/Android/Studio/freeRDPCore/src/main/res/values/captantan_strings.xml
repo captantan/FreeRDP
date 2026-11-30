@@ -408,4 +408,8 @@
     <string name="captantan_stats_age_s">%1$d s ago</string>
     <string name="captantan_stats_age_min">%1$d min ago</string>
     <string name="captantan_stats_age_h">%1$d h ago</string>
+    <!-- the security row's protocol names that are words (package 8.2; the log keeps
+         ConnectionStats.protocol()'s English) -->
+    <string name="captantan_stats_rdp_security">RDP security</string>
+    <string name="captantan_stats_nla_extended">NLA (extended)</string>
 </resources>

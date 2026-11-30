@@ -60,6 +60,14 @@ jobs:
             echo "preinstalled $d: $(ls "$ANDROID_HOME/$d" 2>/dev/null | tr '\n' ' ')"
           done
 
+      - name: Check the translations
+        # captantan fork (roadmap 8.2): every shipped language has every fork, upstream and app
+        # string with the same format arguments, no name twice, and the per-app language list is
+        # exactly the shipped languages. Reads XML only, so it fails in seconds; the script's
+        # header says what it checks, its messages say what to add where.
+        working-directory: .
+        run: python3 .github/captantan/check_translations.py
+
       - name: Find the NDK
         run: |
           # The NDK is the one release.properties names (the stable r29, which the runner image
@@ -559,6 +567,19 @@ jobs:
           grep -qF 'new TabDrag.Starter(' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/SessionTabStrip.java || fail "the tabs can no longer be dragged"
           grep -qF 'TabDrag.install(this)' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/SessionWindow.java || fail "a session window no longer takes a dragged tab"
           echo "new-tab page: class, resources, extras, HomeActivity's forward, affinity, theme, close questions, tab drag and log strings present"
+          # Translations (roadmap 8.2): the per-app language list in the merged manifest and the
+          # APK, the Italian strings in the resource table, the Italian About page, and the
+          # statistics panel's protocol words. The source-level check ran before the build.
+          grep -qF 'xml/captantan_locales_config' "$RUNNER_TEMP/resources.txt" || fail "the APK lacks res/xml/captantan_locales_config (the per-app language list)"
+          grep -qF 'localeConfig' "$RUNNER_TEMP/manifest-rel.txt" || fail "the merged manifest has no android:localeConfig: the system's per-app language setting would not offer the app's languages"
+          grep -q "^locales:.*'it'" "$RUNNER_TEMP/release-badging.txt" || fail "the APK has no Italian resources (aapt badging lists no locale 'it')"
+          for f in assets/it_about_page/about.html assets/it_about_page/about_phone.html; do
+            grep -qxF "$f" "$RUNNER_TEMP/release-files.txt" || fail "the APK lacks $f (the Italian About page)"
+          done
+          for r in string/captantan_stats_rdp_security string/captantan_stats_nla_extended; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          echo "translations: locale config in the manifest, Italian resources and About page present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

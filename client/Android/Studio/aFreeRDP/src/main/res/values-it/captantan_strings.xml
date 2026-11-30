@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: Italian for the app module's strings (values/strings.xml), roadmap 8.2.
+     accessibility_keyboard_label is here and not in freeRDPCore's values-it, because the app
+     module overrides it (it names the app); a library values-it entry would win over the app's
+     values/ one on an Italian device. -->
+<resources>
+    <string name="accessibility_keyboard_label">Tastiera fisica RDP</string>
+</resources>

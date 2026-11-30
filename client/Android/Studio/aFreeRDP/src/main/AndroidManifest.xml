@@ -15,11 +15,13 @@
          KeyCaptureController.java); normal protection level, Android 16 QPR2 and later -->
     <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
 
-    <!-- captantan fork: the label is @string/app_title ("RDP"), it was the literal "aFreeRDP" -->
+    <!-- captantan fork: the label is @string/app_title ("RDP"), it was the literal "aFreeRDP";
+         android:localeConfig lists the languages of the per-app language setting (roadmap 8.2) -->
     <application
         android:name="com.freerdp.afreerdp.application.GlobalApp"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_title"
+        android:localeConfig="@xml/captantan_locales_config"
         android:resizeableActivity="true">
 
         <!-- Main activity -->
