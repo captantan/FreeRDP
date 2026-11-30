@@ -3321,7 +3321,9 @@ setting, Android 12 and earlier (no per-app setting there; the system language d
 other upstream languages (none ships complete). Package 8.1 merged first; its eleven
 strings (the new-tab page's tab and the close questions) were translated at the rebase, and the
 button "Leave running", which 8.1 reuses in questions about several sessions, became "Lascia in
-background" (was "Lascia attiva", singular). Read on a device: see below.
+background" (was "Lascia attiva", singular). A second test build (SHA-256 `dd7f4589...fcd3dc`,
+after the rebase) on the phone and the tablet: the owner read the close questions, the page's tab
+and "Sposta nella finestra" in Italian, and they look good.
 
 ## Package and version scheme
 
