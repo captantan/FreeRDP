@@ -8,7 +8,6 @@ package com.freerdp.freerdpcore.captantan;
 
 import android.app.Activity;
 import android.app.Application;
-import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Rect;
@@ -20,7 +19,6 @@ import android.util.Log;
 import android.view.Display;
 import android.view.WindowManager;
 
-import androidx.annotation.NonNull;
 
 /**
  * The displays, for the log and for the rules that depend on the display a window is on (package
@@ -233,34 +231,5 @@ public final class Displays
 		Log.i(TAG, "display picker from " + from.getLocalClassName() + " on " + of(from) + ": " +
 		               (offered.length == 0 ? "no presentation display, no question (display 0)"
 		                                    : "asks: the main screen or " + ids));
-	}
-
-	/**
-	 * Package 6.2, measuring: logs the connection list's display and windowing when it starts and
-	 * when its configuration changes (the list handles size and density changes itself).
-	 */
-	static void watchList(Activity list)
-	{
-		Log.i(TAG, "list: created on " + where(list) + ", desktop windowing " +
-		               SessionLauncher.describeWindowing(list));
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
-			return;
-		list.registerComponentCallbacks(new ComponentCallbacks() {
-			private int display = idOf(list);
-
-			@Override public void onConfigurationChanged(@NonNull Configuration newConfig)
-			{
-				final int now = idOf(list);
-				Log.i(TAG, "list: configuration changed, " +
-				               (now != display ? "DISPLAY " + display + " -> " + now + ", " : "") +
-				               where(list) + ", desktop windowing " +
-				               SessionLauncher.describeWindowing(list));
-				display = now;
-			}
-
-			@Override public void onLowMemory()
-			{
-			}
-		});
 	}
 }

@@ -11,6 +11,7 @@ import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
@@ -303,6 +304,40 @@ public final class WindowBounds
 			return options(null, display);
 		}
 		return options(usable(from, "bookmark " + id, stored, displayOf(from, display)), display);
+	}
+
+	/**
+	 * Package 8.3: the options for a new window for a live session whose top left corner goes to
+	 * {@code at} (display pixels; a tab let go there): the size of the connection's stored bounds
+	 * for that display if they suit it, else the size of the window it comes from, kept on the
+	 * display. Desktop windowing only.
+	 */
+	static Bundle forLaunchAt(Activity from, SessionHost host, int display, Point at)
+	{
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+			return options(null, display);
+		final long id = bookmarkId(host.getBookmark());
+		final String stored = (id > 0) ? ConnectionPrefs.getState(from, id,
+		                                                          ConnectionPrefs.STATE_WINDOW_BOUNDS)
+		                               : null;
+		final Display d = displayOf(from, display);
+		final Rect size = (stored != null) ? usable(from, "bookmark " + id, stored, d) : null;
+		final Rect window = from.getWindowManager().getCurrentWindowMetrics().getBounds();
+		final int w = (size != null) ? size.width() : window.width();
+		final int h = (size != null) ? size.height() : window.height();
+		final Context dc = (d != null) ? from.createDisplayContext(d) : from;
+		final WindowManager wm = dc.getSystemService(WindowManager.class);
+		final Rect area = (wm != null) ? wm.getMaximumWindowMetrics().getBounds() : window;
+		final Rect used = new Rect(at.x, at.y, at.x + Math.min(w, area.width()),
+		                           at.y + Math.min(h, area.height()));
+		used.offset(Math.max(0, area.left - used.left), Math.max(0, area.top - used.top));
+		used.offset(Math.min(0, area.right - used.right), Math.min(0, area.bottom - used.bottom));
+		Log.i(TAG, "window bounds at the drop point " + at.x + "," + at.y + ": " + describe(used) +
+		               " (the size of " + (size != null ? "bookmark " + id + "'s stored bounds"
+		                                                : "the window it comes from") +
+		               (used.left != at.x || used.top != at.y ? ", moved onto the display" : "") +
+		               ")");
+		return options(used, display);
 	}
 
 	/**

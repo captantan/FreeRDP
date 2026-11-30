@@ -58,9 +58,6 @@ public final class SessionLauncher
 	    SessionWindow.LAUNCH_FLAGS | Intent.FLAG_ACTIVITY_NEW_DOCUMENT |
 	    Intent.FLAG_ACTIVITY_MULTIPLE_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT;
 
-	/** Boolean extra of a HomeActivity launch: open the search field to start a new connection. */
-	static final String EXTRA_NEW_CONNECTION = "com.freerdp.freerdpcore.captantan.new_connection";
-
 	/**
 	 * The app-wide setting "Open new connections" (settings_app_ui.xml). The default is
 	 * {@link #THIS_WINDOW} since package 6.1b (was {@link #NEW_WINDOW_IN_DESKTOP}).
@@ -471,6 +468,17 @@ public final class SessionLauncher
 	 */
 	public static void openInNewWindow(Activity from, SessionHost host, String askedFrom)
 	{
+		openInNewWindow(from, host, askedFrom, null);
+	}
+
+	/**
+	 * {@link #openInNewWindow(Activity, SessionHost, String)} with the new window's top left
+	 * corner at {@code at} (display pixels) in desktop windowing, or null for its connection's
+	 * bounds (package 8.3: a tab dragged out and let go in its own window).
+	 */
+	static void openInNewWindow(Activity from, SessionHost host, String askedFrom,
+	                            android.graphics.Point at)
+	{
 		if (host == null || !host.isLive())
 			return;
 		final Intent intent = intentFor(from, host);
@@ -482,8 +490,11 @@ public final class SessionLauncher
 		               ")");
 		// A new desktop window opens where the connection's last one was (package 6.1), on the
 		// display of the window it is opened from (6.2, the owner's choice for the eject).
-		startNewWindow(from, intent, WindowBounds.forLaunch(from, host, Displays.idOf(from),
-		                                                    isDesktopWindowing(from)));
+		final boolean desktop = isDesktopWindowing(from);
+		startNewWindow(from, intent,
+		               (at != null && desktop)
+		                   ? WindowBounds.forLaunchAt(from, host, Displays.idOf(from), at)
+		                   : WindowBounds.forLaunch(from, host, Displays.idOf(from), desktop));
 	}
 
 	/**

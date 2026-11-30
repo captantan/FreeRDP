@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: the app's help page in Italian (roadmap 8.3), the same as
+     captantan_help_page/help.html, in the glossary's words (CAPTANTAN.md, "Translations"). -->
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guida</title>
+    <style>
+        body { max-width: 720px; margin: 0 auto; padding: 0 16px 24px; line-height: 1.45; }
+        h1 { font-size: 1.5em; }
+        h2 { font-size: 1.15em; margin-top: 1.6em; }
+        li { margin: 0.3em 0; }
+    </style>
+</head>
+<body>
+<h1>Guida</h1>
+<p>RDP si connette a computer remoti (Windows, o un desktop Linux con GNOME Remote Desktop) e
+mostra ognuno come una sessione. Le sessioni restano attive quando le lasci, finché non le
+disconnetti.</p>
+
+<h2>Connessioni</h2>
+<ul>
+    <li>L'elenco delle connessioni è la pagina che ogni finestra mostra quando non mostra una
+        sessione. Tocca una connessione per connetterti, o toccala di nuovo più tardi per tornare
+        alla sua sessione.</li>
+    <li><b>Nuova connessione</b> aggiunge un computer. Per connetterti una volta sola senza
+        salvarlo, cerca il suo nome host e scegli <b>Connetti una volta</b>.</li>
+    <li>Il menu <b>⋮</b> di una connessione: connetti, modifica, condividi (come file .rdp) ed
+        elimina. Con uno schermo esterno collegato, <b>Apri su</b> sceglie lo schermo.</li>
+    <li>Mentre ci sono sessioni attive, <b>Attive</b> in cima all'elenco le mostra e apre
+        il selettore delle sessioni.</li>
+    <li>Impostazioni, Interfaccia utente, <b>Apri le nuove connessioni</b> sceglie se una
+        connessione si apre nella finestra in cui è stata scelta o in una nuova finestra.</li>
+</ul>
+
+<h2>In una sessione</h2>
+<ul>
+    <li><b>Indietro</b> lascia la sessione attiva e mostra l'elenco delle connessioni. A schermo
+        intero, Indietro esce prima dallo schermo intero.</li>
+    <li>Indietro sull'elenco delle connessioni chiude la finestra. Se resterebbero sessioni
+        attive, prima chiede: lasciarle in background o disconnetterle.</li>
+    <li>Mentre ci sono sessioni attive, una notifica le elenca, con i pulsanti per
+        disconnetterle; toccala per tornare alle sessioni.</li>
+</ul>
+
+<h2>La barra della sessione</h2>
+<p>Ancorata, la barra è una barra degli strumenti in alto e il desktop remoto inizia sotto di
+essa. Sovrapposta, galleggia sopra il desktop remoto, sul bordo e con l'opacità che scegli. I
+suoi pulsanti, da sinistra:</p>
+<ul>
+    <li><b>Tastiera</b>: la tastiera sullo schermo con una barra di tasti in più (Ctrl, Alt, il
+        tasto Windows, i tasti funzione).</li>
+    <li><b>Modalità di input</b>: tocco diretto, puntatore touch o touchpad (vedi sotto).</li>
+    <li><b>Tasti di sistema</b> (solo con una tastiera fisica): se le scorciatoie come Alt+Tab e
+        il tasto Windows vanno al computer remoto o restano ad Android. Tieni premuto Esc per
+        uscire dalla finestra della sessione mentre vanno al computer remoto.</li>
+    <li><b>Reimposta lo zoom</b>, <b>Statistiche della connessione</b> e <b>Impostazioni della
+        barra della sessione</b> (modalità, bordo, opacità, la scala remota e se la barra
+        ancorata resta a schermo intero).</li>
+    <li><b>Sessioni</b>: il selettore delle sessioni, per passare a un'altra sessione, aprirne
+        una in una nuova finestra o disconnetterne una.</li>
+    <li><b>Schermo intero</b> nasconde le barre di sistema e la barra. Fermati con il puntatore
+        del mouse sul bordo della barra per vederla per un momento.</li>
+    <li><b>Disconnetti</b> termina la sessione (prima chiede).</li>
+</ul>
+
+<h2>Finestre desktop e schede</h2>
+<ul>
+    <li>Nella modalità finestre desktop le sessioni di una finestra sono schede nella sua barra
+        del titolo, con i pulsanti della barra accanto. <b>+</b> apre l'elenco delle connessioni
+        in una nuova scheda.</li>
+    <li>Trascina una scheda su un'altra finestra per spostarla lì, o fuori dalla barra delle
+        schede per aprirla in una nuova finestra dove la lasci.</li>
+    <li>Il menu di una scheda (pressione prolungata o clic destro): apri in una nuova finestra,
+        sposta in un'altra finestra o disconnetti.</li>
+    <li>Quando chiudi una finestra, le sue sessioni diventano schede della finestra usata per
+        ultima su quello schermo, che lo segnala. Chiudendo l'ultima finestra viene chiesto se
+        chiudere tutte le sessioni.</li>
+</ul>
+
+<h2>Tocco e input</h2>
+<p><b>Tocco diretto</b> (predefinito): il puntatore remoto va dove tocchi.</p>
+<ul>
+    <li>Tocco: un clic. Tocco con due dita: un clic destro.</li>
+    <li>Trascinamento con un dito: scorre ciò che è sotto il dito (si può disattivare nelle
+        opzioni RDP). Tieni fermo il dito, poi trascina: un trascinamento del mouse, per
+        selezionare o spostare.</li>
+    <li>Due dita: scorrimento, o avvicinale e allontanale per lo zoom. Con lo zoom, un
+        trascinamento sposta la vista.</li>
+</ul>
+<p><b>Touchpad</b>: tutto lo schermo è il touchpad di un portatile, e il puntatore si muove
+seguendo il movimento del dito.</p>
+<ul>
+    <li>Tocco: un clic; due tocchi: un doppio clic; tocca, poi tocca di nuovo e muovi:
+        trascinamento.</li>
+    <li>Tocco con due dita: un clic destro. Due dita in movimento: scorrimento. Dita che si
+        avvicinano o si allontanano: zoom.</li>
+</ul>
+<p><b>Puntatore touch</b>: un puntatore con i suoi pulsanti, che sposti trascinandolo.</p>
+<p>Le opzioni RDP di ogni connessione impostano la direzione dello scorrimento (naturale o
+tradizionale) e la velocità del puntatore.</p>
+<ul>
+    <li><b>Penna</b>: su un computer Windows la penna disegna con la pressione, come una penna; il
+        pulsante laterale è un clic destro. Altrove è un puntatore il cui trascinamento
+        scorre.</li>
+    <li><b>Mouse e touchpad fisico</b>: funzionano come su un computer, anche il pulsante destro
+        e la rotella.</li>
+    <li><b>Tastiera fisica</b>: i tasti vanno al computer remoto come tasti, per impostazione
+        predefinita nel layout di tastiera del computer remoto.</li>
+</ul>
+
+<h2>Schermo</h2>
+<ul>
+    <li>Il desktop remoto prende sempre la dimensione della finestra, anche quando ridimensioni
+        la finestra, pieghi il telefono o lo ruoti.</li>
+    <li><b>Scala remota</b> (opzioni RDP, o le impostazioni della barra della sessione) imposta
+        quanto grandi il computer remoto disegna testo e controlli. Automatica segue la densità
+        e la dimensione dello schermo.</li>
+    <li>Impostazioni, Interfaccia utente, <b>Area della fotocamera</b>: lascia libera l'area della
+        fotocamera, o usa tutto lo schermo anche sotto di essa.</li>
+</ul>
+</body>
+</html>

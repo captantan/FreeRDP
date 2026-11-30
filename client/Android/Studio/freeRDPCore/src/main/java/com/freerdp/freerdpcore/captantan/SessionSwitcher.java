@@ -48,9 +48,9 @@ import java.util.concurrent.Executors;
  * session window has no input focus, so a physical keyboard's held keys are released on the
  * session first (package 5.1) and nothing is typed into the session behind it.
  *
- * <p><b>Opening it.</b> {@link #open(SessionWindow)} from a session window (the toolbar button;
- * package 5.3 binds a key combination to it, with {@link SessionRegistry#getFocusedWindow}),
- * {@link #openFromList} from the connection list.
+ * <p><b>Opening it.</b> {@link #open(SessionWindow)} from a session window: the session bar's
+ * button, the tab strip's, and the connection page's "Running" card. Package 8.3 removed
+ * {@code openFromList}: the connection list is a session window's page since 8.1.
  *
  * <p><b>Thumbnails</b> are made when the sheet opens and when a session connects, on a worker
  * thread, scaled down to the thumbnail's size before they are kept, and dropped when the sheet
@@ -68,7 +68,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 	private static SessionSwitcher current;
 
 	private final Activity activity;
-	/** The window it was opened from, or null (the connection list). */
+	/** The window it was opened from. */
 	private final SessionWindow window;
 	private final String from;
 	private final BottomSheetDialog dialog;
@@ -90,14 +90,6 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 		if (window == null || window.getActivity().isFinishing())
 			return;
 		show(new SessionSwitcher(window.getActivity(), window));
-	}
-
-	/** Opens the switcher over the connection list (or another activity that is not a session). */
-	public static void openFromList(Activity activity)
-	{
-		if (activity == null || activity.isFinishing())
-			return;
-		show(new SessionSwitcher(activity, null));
 	}
 
 	/** The window is going away: a switcher open over it goes with it. UI thread. */
@@ -129,7 +121,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 	{
 		this.activity = activity;
 		this.window = window;
-		this.from = (window != null) ? window.getName() : "the connection list";
+		this.from = window.getName();
 		this.thumbnailEdge = activity.getResources().getDimensionPixelSize(
 		    R.dimen.captantan_switcher_thumbnail_width);
 
@@ -148,7 +140,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 		final View newConnection = content.findViewById(R.id.captantan_switcher_new);
 		// The connection list is where this sheet was opened from, or one tap away.
 		// Package 8.1: in a session window both show its page (the list in this window).
-		list.setVisibility(window != null && !window.isPageShown() ? View.VISIBLE : View.GONE);
+		list.setVisibility(!window.isPageShown() ? View.VISIBLE : View.GONE);
 		list.setOnClickListener(v -> {
 			dialog.dismiss();
 			SessionLauncher.showConnectionList(activity, false);
@@ -215,7 +207,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 		    (hostName.isEmpty() || hostName.equals(host.getTitle())) ? View.GONE : View.VISIBLE);
 
 		final SessionWindow shownIn = host.getWindow();
-		final boolean here = (window != null && shownIn == window);
+		final boolean here = (shownIn == window);
 		final boolean ending = host.isEnding();
 		final boolean attention = host.needsAttention();
 
@@ -260,7 +252,12 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 
 		row.setEnabled(!ending);
 		row.setContentDescription(host.getTitle() + ", " + state.getText());
-		row.setOnClickListener(v -> choose(host));
+		row.setOnClickListener(v -> {
+			// Package 8.3: how it was chosen, for the keyboard-only check.
+			Log.i(TAG, "switcher: " + host + " chosen in " + from + " (" +
+			               (v.isInTouchMode() ? "touch, mouse or touchpad" : "keyboard") + ")");
+			choose(host);
+		});
 	}
 
 	/** A tap on a session. */
@@ -270,7 +267,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 			return;
 		dialog.dismiss();
 		final SessionWindow shownIn = host.getWindow();
-		if (window != null && shownIn == window)
+		if (shownIn == window)
 			return; // already here
 		if (shownIn != null)
 		{
@@ -279,10 +276,7 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 		}
 		// Dismissed first: the session's open questions are shown in this window as it attaches,
 		// and must not lie under the sheet.
-		if (window != null)
-			window.switchTo(host, "the switcher");
-		else
-			SessionLauncher.show(activity, host);
+		window.switchTo(host, "the switcher");
 	}
 
 	private void confirmDisconnect(SessionHost host)

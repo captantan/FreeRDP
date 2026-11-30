@@ -23,6 +23,15 @@
     <CheckBoxPreference
         android:key="@string/preference_key_ui_hide_navigation_bar"
         android:title="@string/settings_ui_hide_navigation_bar" />
+    <!-- captantan fork: the remote desktop and the camera cut-out (roadmap 8.3, captantan/FullScreen) -->
+    <ListPreference
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:defaultValue="keep_clear"
+        android:entries="@array/captantan_cutout_entries"
+        android:entryValues="@array/captantan_cutout_values"
+        android:key="@string/captantan_pref_key_cutout"
+        android:title="@string/captantan_pref_cutout_title"
+        app:useSimpleSummaryProvider="true" />
     <CheckBoxPreference
         android:key="@string/preference_key_ui_swap_mouse_buttons"
         android:title="@string/settings_ui_swap_mouse_buttons" />

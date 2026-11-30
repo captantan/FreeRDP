@@ -46,7 +46,7 @@ public class ConnectionOptionsFragment extends PreferenceFragmentCompat
 					return entry;
 				final int dpi = getResources().getConfiguration().densityDpi;
 				return getString(R.string.captantan_remote_scale_auto_now, entry,
-				                 RemoteScale.automatic(dpi), dpi);
+				                 RemoteScale.automatic(requireActivity(), dpi), dpi);
 			});
 			if (custom != null)
 			{

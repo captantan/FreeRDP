@@ -73,6 +73,9 @@ public class HelpActivity extends AppCompatActivity
 
 	private void populate()
 	{
+		// captantan fork: the fork's own help page, in the app's language (roadmap 8.3)
+		if (com.freerdp.freerdpcore.captantan.ThemedPages.openHelp(this, mWebView))
+			return;
 		String filename;
 		if ((getResources().getConfiguration().screenLayout &
 		     Configuration.SCREENLAYOUT_SIZE_MASK) >= Configuration.SCREENLAYOUT_SIZE_LARGE)

@@ -463,6 +463,13 @@ public class SessionActivity extends AppCompatActivity
 			}
 		}
 
+		// captantan fork: and clear of the camera cut-out, unless set to the whole screen (roadmap 8.3)
+		final Insets cutout = FullScreen.cutoutToKeepClear(this, windowInsets);
+		safeLeft = Math.max(safeLeft, cutout.left);
+		safeTop = Math.max(safeTop, cutout.top - rootView.getPaddingTop());
+		safeRight = Math.max(safeRight, cutout.right);
+		safeBottom = Math.max(safeBottom, cutout.bottom);
+
 		int imeBottom = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
 
 		// the only reliable account of whether the IME is really on screen: it lets the input
@@ -710,6 +717,8 @@ public class SessionActivity extends AppCompatActivity
 
 	private void closeSessionActivity(int resultCode)
 	{
+		if (window.launchNotOpened()) // captantan fork: the window stays, on its page (roadmap 8.3)
+			return;
 		// Go back to home activity (and send intent data back to home)
 		setResult(resultCode, getIntent());
 		finish();
@@ -1111,7 +1120,9 @@ public class SessionActivity extends AppCompatActivity
 	// ****************************************************************************
 	// captantan fork: what captantan/SessionWindow needs from this window's private parts. It keeps
 	// the session field pointing at the session the window shows (null: none) and drives upstream's
-	// own reactions above, which SessionViewModel's connection state used to drive.
+	// onSessionConnected above, which SessionViewModel's connection state used to drive (a session
+	// that fails or ends is handled by SessionWindow: upstream's onSessionFailed and
+	// onSessionDisconnected are not reached).
 	private final SessionWindow.Ports windowPorts = new SessionWindow.Ports() {
 		@Override public void setSession(SessionState state)
 		{
@@ -1130,17 +1141,6 @@ public class SessionActivity extends AppCompatActivity
 		@Override public void connected()
 		{
 			onSessionConnected();
-		}
-
-		@Override public void failed(boolean quiet)
-		{
-			connectCancelledByUser = quiet;
-			onSessionFailed();
-		}
-
-		@Override public void disconnected()
-		{
-			onSessionDisconnected();
 		}
 
 		@Override public void relaunch(Intent intent)

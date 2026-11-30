@@ -1,27 +1,18 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * captantan fork: live sessions in the connection list (HomeActivity).
+ * captantan fork: HomeActivity's forward to the session window, and live sessions in the list's rows.
  */
 
 package com.freerdp.freerdpcore.captantan;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.content.res.ColorStateList;
-import android.view.Menu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
+import android.net.Uri;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.MenuProvider;
-import androidx.lifecycle.DefaultLifecycleObserver;
-import androidx.lifecycle.LifecycleOwner;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
 
@@ -30,30 +21,25 @@ import com.freerdp.freerdpcore.domain.ConnectionReference;
 import com.freerdp.freerdpcore.presentation.BookmarkActivity;
 
 /**
- * What the connection list shows of live sessions (package 2.2), hooked into upstream's
- * HomeActivity and BookmarkListAdapter with one line each. Since 7.2b the same hook installs the
- * list's Material 3 frame ({@link ConnectionList}).
+ * The connection list's hooks in upstream's HomeActivity and BookmarkListAdapter, one line each.
  *
  * <ul>
- * <li>A row whose connection has a live session is marked: its icon in the primary colour (the
- * error colour while the session waits for an answer; {@link ConnectionRows}) and its second line
- * saying so ("Connected · host"). A tap on it goes to that session: upstream's tap goes through
- * {@link SessionLauncher#launch}, which brings the window that shows it to the front or shows it.
- * <li>While any session is live, a "Running" card at the top of the list says how many and which,
- * and opens the switcher, which also lists sessions that have no row (quick connect, links). It was
- * a floating button until 7.2b, which gave that place to "New connection".
- * <li>{@link SessionLauncher#showConnectionList} with "new connection" opens the search, where a
- * host name is typed for a quick connect.
+ * <li>{@link #forward}: since package 8.1 the list is the session window's page
+ * ({@link ConnectionPage}), and HomeActivity only forwards what it is started for.
+ * <li>{@link #mark} (package 2.2): a row whose connection has a live session is marked: its icon
+ * in the primary colour (the error colour while the session waits for an answer;
+ * {@link ConnectionRows}) and its second line saying so ("Connected · host"). A tap on it goes to
+ * that session ({@link SessionLauncher#launchFromPage}).
  * </ul>
+ * Package 8.3 removed the hook at the end of HomeActivity.onCreate (the list's frame, the
+ * "Running" card and the search for a new connection on upstream's screen), unreached since 8.1;
+ * the page does all of that.
  */
-public final class HomeSessions implements SessionRegistry.Listener, DefaultLifecycleObserver
+public final class HomeSessions
 {
-	private final AppCompatActivity activity;
-	private final RecyclerView list;
-	/** The Material frame (7.2b), or null if upstream's screen was not as expected. */
-	private final ConnectionList frame;
-	/** Open the search field when the menu is next made (without the frame). */
-	private boolean searchPending;
+	private HomeSessions()
+	{
+	}
 
 	/**
 	 * Package 8.1: hook at the top of HomeActivity.onCreate, right after upstream's
@@ -127,80 +113,6 @@ public final class HomeSessions implements SessionRegistry.Listener, DefaultLife
 		return true;
 	}
 
-	/**
-	 * Hook at the end of HomeActivity.onCreate, after the list's adapter is set. Since package
-	 * 8.1 not reached ({@link #forward} returns first); kept so that upstream's screen works with
-	 * the fork's frame should the forward be taken out.
-	 *
-	 * @param root the activity's root layout (home.xml, a RelativeLayout)
-	 */
-	public static void attach(AppCompatActivity activity, ViewGroup root)
-	{
-		new HomeSessions(activity, root);
-	}
-
-	private HomeSessions(AppCompatActivity activity, ViewGroup root)
-	{
-		this.activity = activity;
-		this.list = root.findViewById(R.id.recyclerViewBookmarks);
-		this.frame = ConnectionList.install(activity, root, new ConnectionList.Host() {
-			@Override public boolean onMenuItem(MenuItem item)
-			{
-				return activity.onOptionsItemSelected(item);
-			}
-
-			@Override public void openSwitcher()
-			{
-				SessionSwitcher.openFromList(activity);
-			}
-
-			@Override public void quickConnect(String connectionReference, Runnable tapRow)
-			{
-				tapRow.run(); // upstream's tap on its "Connect to" row
-			}
-
-			@Override public boolean ownBack()
-			{
-				return true;
-			}
-		});
-
-		final boolean newConnection =
-		    activity.getIntent() != null &&
-		    activity.getIntent().getBooleanExtra(SessionLauncher.EXTRA_NEW_CONNECTION, false);
-		if (newConnection)
-			openSearch();
-		activity.addOnNewIntentListener(this::onNewIntent);
-		if (frame == null)
-			activity.addMenuProvider(searchOpener, activity);
-		activity.getLifecycle().addObserver(this);
-		Displays.watchList(activity); // package 6.2: where the list is
-	}
-
-	// ****************************************************************************
-	// Live sessions, while the list is visible
-
-	@Override public void onStart(@NonNull LifecycleOwner owner)
-	{
-		SessionRegistry.addListener(this);
-		onSessionsChanged();
-		android.util.Log.i(SessionRegistry.TAG, "list: shown on " + Displays.where(activity) +
-		                                            ", session windows " + Displays.windows());
-	}
-
-	@Override public void onStop(@NonNull LifecycleOwner owner)
-	{
-		SessionRegistry.removeListener(this);
-	}
-
-	@Override public void onSessionsChanged()
-	{
-		if (frame != null)
-			frame.onSessionsChanged();
-		else if (list != null && list.getAdapter() != null)
-			list.getAdapter().notifyDataSetChanged();
-	}
-
 	// ****************************************************************************
 	// The rows
 
@@ -242,44 +154,4 @@ public final class HomeSessions implements SessionRegistry.Listener, DefaultLife
 		second.setTextColor(colour);
 		second.setVisibility(View.VISIBLE);
 	}
-
-	// ****************************************************************************
-	// "New connection": the search field
-
-	private void onNewIntent(Intent intent)
-	{
-		if (intent.getBooleanExtra(SessionLauncher.EXTRA_NEW_CONNECTION, false))
-			openSearch();
-	}
-
-	private void openSearch()
-	{
-		if (activity.getIntent() != null)
-			activity.getIntent().removeExtra(SessionLauncher.EXTRA_NEW_CONNECTION);
-		if (frame != null)
-		{
-			list.post(() -> frame.openSearch(null));
-			return;
-		}
-		searchPending = true;
-		activity.invalidateOptionsMenu();
-	}
-
-	/** Runs after HomeActivity's own onCreateOptionsMenu, so its search field is set up. */
-	private final MenuProvider searchOpener = new MenuProvider() {
-		@Override public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater)
-		{
-			if (!searchPending)
-				return;
-			searchPending = false;
-			final MenuItem search = menu.findItem(R.id.action_search);
-			if (search != null)
-				search.expandActionView();
-		}
-
-		@Override public boolean onMenuItemSelected(@NonNull MenuItem item)
-		{
-			return false;
-		}
-	};
 }

@@ -66,7 +66,7 @@ public class SessionDialogs
 		this.activity = activity;
 		this.cancelListener = cancelListener;
 
-		dlgVerifyCertificate = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
+		dlgVerifyCertificate = new AlertDialog.Builder(activity)
 		                           .setTitle(R.string.dlg_title_verify_certificate)
 		                           .setPositiveButton(android.R.string.yes,
 		                                              (dialog, which) -> {
@@ -89,7 +89,7 @@ public class SessionDialogs
 		                           .create();
 
 		userCredView = activity.getLayoutInflater().inflate(R.layout.credentials, null, true);
-		dlgUserCredentials = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
+		dlgUserCredentials = new AlertDialog.Builder(activity)
 		                         .setView(userCredView)
 		                         .setTitle(R.string.dlg_title_credentials)
 		                         .setPositiveButton(android.R.string.ok,
@@ -112,7 +112,7 @@ public class SessionDialogs
 		                         .setCancelable(false)
 		                         .create();
 
-		dlgExperimental = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */
+		dlgExperimental = new AlertDialog.Builder(activity)
 		                      .setTitle(R.string.dlg_title_experimental_feature)
 		                      .setPositiveButton(R.string.menu_app_settings,
 		                                         (dialog, which) -> {

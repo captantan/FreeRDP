@@ -42,7 +42,11 @@ public final class ClosePromptActivity extends AppCompatActivity
 			finish();
 			return;
 		}
-		Log.i(TAG, "close: \"Close all sessions?\" shown (" + Displays.of(this) + "): " + all);
+		// Package 8.3: how long Android took, for the notification's fallback time.
+		final long after = (ClosePrompts.lastAsked > 0) ? lastShown - ClosePrompts.lastAsked : -1;
+		Log.i(TAG, "close: \"Close all sessions?\" shown " +
+		               (after >= 0 ? after + " ms after it was asked for " : "") + "(" +
+		               Displays.of(this) + "): " + all);
 		new MaterialAlertDialogBuilder(this)
 		    .setTitle(R.string.captantan_close_all_title)
 		    .setMessage(getResources().getQuantityString(R.plurals.captantan_close_all_message,

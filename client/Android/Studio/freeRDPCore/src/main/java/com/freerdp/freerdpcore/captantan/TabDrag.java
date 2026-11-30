@@ -17,6 +17,8 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import com.google.android.material.color.MaterialColors;
 
@@ -34,9 +36,15 @@ import java.util.List;
  * <li><b>on its own window, off the tab strip</b>, or <b>where no window of the app is</b> (the
  * desktop, another app): the session opens in a new window, as "Open in new window"
  * ({@link SessionLauncher#openInNewWindow}); for a window's only tab nothing happens (it would
- * only move the window);</li>
+ * only move the window). Package 8.3 (the owner's choice): let go in its own window, the new
+ * window's top left corner is where the tab was let go ({@link WindowBounds#forLaunchAt}); where no
+ * window of the app is, Android gives no position, and it opens at its connection's bounds;</li>
  * <li><b>on its own tab strip</b>: nothing happens.</li>
  * </ul>
+ * A text field of a session window (the page's search) would take the drag itself, as an empty
+ * insert, and the tab would stay (8.1's runs). Package 8.3: when a tab is picked up, every text
+ * field of the session windows passes a tab's drag on to its window ({@link #guardTextFields});
+ * any other drag reaches the field as before.
  * The drag crosses only the app's own windows ({@code DRAG_FLAG_GLOBAL_SAME_APPLICATION}, API 35;
  * {@code DRAG_FLAG_GLOBAL} before it) and carries no text: what is dragged is kept here, since
  * every window is in this process. The tab menu stays on a touch screen's long press (a move
@@ -49,7 +57,10 @@ import java.util.List;
 final class TabDrag
 {
 	private static final String TAG = SessionRegistry.TAG;
-	/** The drag's only type: no other app's window, and no text field, is offered anything. */
+	/**
+	 * The drag's only type: no other app's window is offered anything (and a session window's
+	 * text fields hand it to their window, {@link #guardTextFields}).
+	 */
 	static final String MIME = "application/vnd.dev.captantan.session-tab";
 	private static final int OUTLINE_DP = 3;
 
@@ -174,6 +185,9 @@ final class TabDrag
 		                      : View.DRAG_FLAG_GLOBAL;
 		final Dragged d = new Dragged(window, host);
 		current = d;
+		// Package 8.3: before Android offers the drag to the views of the windows.
+		for (SessionWindow w : SessionTabs.getWindows())
+			guardTextFields(w, w.getActivity().getWindow().getDecorView());
 		final boolean ok = view.startDragAndDrop(clip, new View.DragShadowBuilder(view), d, flags);
 		if (!ok)
 		{
@@ -204,14 +218,66 @@ final class TabDrag
 		window.getActivity().getWindow().getDecorView().setOnDragListener(null);
 	}
 
-	private static boolean onDrag(SessionWindow window, View decor, DragEvent e)
+	/**
+	 * Package 8.3: the text fields under {@code view} hand a dragged tab to their window, as if
+	 * it were let go anywhere else in it; other drags reach the field's own handling (the
+	 * listener returns false for them, and the field's onDragEvent runs).
+	 */
+	private static void guardTextFields(SessionWindow window, View view)
 	{
-		final Dragged d = current;
+		if (view instanceof TextView && view.onCheckIsTextEditor())
+			view.setOnDragListener((field, e) -> onFieldDrag(window, field, e));
+		if (view instanceof ViewGroup)
+		{
+			final ViewGroup group = (ViewGroup)view;
+			for (int i = 0; i < group.getChildCount(); i++)
+				guardTextFields(window, group.getChildAt(i));
+		}
+	}
+
+	private static boolean onFieldDrag(SessionWindow window, View field, DragEvent e)
+	{
+		if (!(e.getLocalState() instanceof Dragged))
+			return false; // not a tab: the field's own handling
+		final View decor = window.getActivity().getWindow().getDecorView();
 		switch (e.getAction())
 		{
+			case DragEvent.ACTION_DRAG_ENDED:
+				return true; // the window's decor view ends it
+			case DragEvent.ACTION_DROP:
+			{
+				// In the decor view's coordinates, as the window's own drop.
+				final int[] at = new int[2];
+				final int[] origin = new int[2];
+				field.getLocationInWindow(at);
+				decor.getLocationInWindow(origin);
+				Log.i(TAG, "drag: let go on a text field of " + window.getName() +
+				               ", taken as a drop on the window");
+				return onDrag(window, decor, e.getAction(),
+				              at[0] - origin[0] + e.getX(), at[1] - origin[1] + e.getY(), false);
+			}
+			default:
+				return onDrag(window, decor, e.getAction(), e.getX(), e.getY(), false);
+		}
+	}
+
+	private static boolean onDrag(SessionWindow window, View decor, DragEvent e)
+	{
+		if (e.getAction() == DragEvent.ACTION_DRAG_STARTED)
+			return current != null && e.getClipDescription() != null &&
+			    e.getClipDescription().hasMimeType(MIME);
+		return onDrag(window, decor, e.getAction(), e.getX(), e.getY(),
+		              e.getAction() == DragEvent.ACTION_DRAG_ENDED && e.getResult());
+	}
+
+	private static boolean onDrag(SessionWindow window, View decor, int action, float x, float y,
+	                              boolean result)
+	{
+		final Dragged d = current;
+		switch (action)
+		{
 			case DragEvent.ACTION_DRAG_STARTED:
-				return d != null && e.getClipDescription() != null &&
-				    e.getClipDescription().hasMimeType(MIME);
+				return d != null; // a text field's: its local state was a tab's
 			case DragEvent.ACTION_DRAG_ENTERED:
 				if (d != null && d.from != window)
 					outline(window, decor);
@@ -225,7 +291,7 @@ final class TabDrag
 				if (d == null || d.done)
 					return false;
 				d.done = true;
-				dropped(d, window, (int)e.getX(), (int)e.getY());
+				dropped(d, window, decor, (int)x, (int)y);
 				return true;
 			case DragEvent.ACTION_DRAG_ENDED:
 				if (outlined == window)
@@ -235,11 +301,11 @@ final class TabDrag
 					if (!d.done)
 					{
 						d.done = true;
-						if (e.getResult())
+						if (result)
 							Log.i(TAG, "drag: " + d.host + " was taken by something else; " +
 							               "it stays");
 						else
-							newWindow(d, "let go where no window of the app is");
+							newWindow(d, "let go where no window of the app is", null);
 					}
 					if (current == d)
 						current = null;
@@ -250,7 +316,7 @@ final class TabDrag
 		}
 	}
 
-	private static void dropped(Dragged d, SessionWindow on, int x, int y)
+	private static void dropped(Dragged d, SessionWindow on, View decor, int x, int y)
 	{
 		final SessionWindow owner = ownerOf(d);
 		if (owner == null)
@@ -267,7 +333,11 @@ final class TabDrag
 				               "'s own tab strip; it stays");
 				return;
 			}
-			newWindow(d, "let go in its own window, off the tab strip");
+			// Package 8.3: the new window's corner where the tab was let go (screen pixels).
+			final int[] origin = new int[2];
+			decor.getLocationOnScreen(origin);
+			newWindow(d, "let go in its own window, off the tab strip",
+			          new android.graphics.Point(origin[0] + x, origin[1] + y));
 			return;
 		}
 		Log.i(TAG, "drag: " + d.host + " let go on " + on.getName() + " (from " +
@@ -275,7 +345,8 @@ final class TabDrag
 		owner.moveTab(d.host, on, "its tab dragged there");
 	}
 
-	private static void newWindow(Dragged d, String why)
+	/** {@code at}: where on the display the new window's top left goes, or null (its bounds). */
+	private static void newWindow(Dragged d, String why, android.graphics.Point at)
 	{
 		final SessionWindow owner = ownerOf(d);
 		if (owner == null || !d.host.isLive() || d.host.isEnding())
@@ -292,7 +363,7 @@ final class TabDrag
 		}
 		Log.i(TAG, "drag: " + d.host + " " + why + ": a new window");
 		SessionLauncher.openInNewWindow(owner.getActivity(), d.host,
-		                                "its tab dragged out of " + owner.getName());
+		                                "its tab dragged out of " + owner.getName(), at);
 	}
 
 	private static SessionWindow ownerOf(Dragged d)

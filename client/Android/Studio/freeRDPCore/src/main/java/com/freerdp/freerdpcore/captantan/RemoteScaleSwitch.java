@@ -82,7 +82,7 @@ final class RemoteScaleSwitch
 			final CharSequence label;
 			if (scale == RemoteScale.AUTO)
 				label = activity.getString(R.string.captantan_bar_scale_auto,
-				                           RemoteScale.automatic(dpi));
+				                           RemoteScale.automatic(activity, dpi));
 			else if (scale == RemoteScale.CUSTOM)
 			{
 				if (now != RemoteScale.CUSTOM)
