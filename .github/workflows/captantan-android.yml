@@ -613,7 +613,7 @@ jobs:
           done
           F=freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan
           if grep -qE 'void (failed|disconnected)\(' "$F/SessionWindow.java"; then fail "SessionWindow.Ports.failed/disconnected are back (unreached since 8.1, removed in 8.3)"; fi
-          if grep -qF 'openFromList' "$F/SessionSwitcher.java"; then fail "SessionSwitcher.openFromList is back (unreached since 8.1, removed in 8.3)"; fi
+          if grep -qF 'void openFromList(' "$F/SessionSwitcher.java"; then fail "SessionSwitcher.openFromList is back (unreached since 8.1, removed in 8.3)"; fi
           if grep -qE 'name="captantan_(back_message|back_other_tabs|sessions_running)"' freeRDPCore/src/main/res/values*/captantan_strings.xml; then fail "a string unused since 8.1 is back (removed in 8.3)"; fi
           echo "sweep: help pages, cut-out setting, launch hook, removed leftovers and log strings present"
 

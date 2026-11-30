@@ -427,7 +427,8 @@ is shown in at most one window.
   own page, the list in that window). `SessionSwitcher.open(SessionWindow)`
   is the one public way to open it for a window (a key combination would use it with
   `SessionRegistry.getFocusedWindow()`; package 5.3, key combinations, was dropped by the owner on 2026-11-26);
-  `openFromList(Activity)` opens it over the list.
+  `openFromList(Activity)` opened it over upstream's list (removed in 8.3: the list is a window's
+  page since 8.1).
   - **Why a bottom sheet** on both devices: on a folded phone it is at the thumb and leaves the session
     visible above it; on a wide window Material caps a bottom sheet at 640 dp and centres it. A side sheet
     is Material's form for wide windows, but it fills a phone's width, and a desktop window can be phone
@@ -473,9 +474,9 @@ is shown in at most one window.
   second line "Connected · host" (or Connecting, Ending, waiting). While any session is live an extended
   floating action button at the bottom ("2 sessions", "A session needs your answer" in the error container
   colours) opens the switcher, which also lists sessions that have no row (quick connect, links). A tap on a
-  marked row returns to its session (through `SessionLauncher.launch`). It also opens the search field for
-  "New connection" (`SessionLauncher.EXTRA_NEW_CONNECTION`, through a `MenuProvider` that runs after
-  HomeActivity's own menu code, and `addOnNewIntentListener`).
+  marked row returns to its session (through `SessionLauncher.launch`). It also opened the search field for
+  "New connection" (`SessionLauncher.EXTRA_NEW_CONNECTION`). Package 8.3 removed that part, its frame and
+  the hook below with it (unreached since 8.1): `HomeSessions` is `forward` and `mark` only.
 - `SessionWindow.java` (ours, changed): `switchTo(host, askedFrom)` (the in-window switch, no reconnect;
   brings the other window to the front if one shows the target); `leaveFor` no longer takes a session from
   the window that shows it: a launch that only names such a session (the list, a shortcut, a notification)
@@ -502,7 +503,8 @@ is shown in at most one window.
     the layout draggable, and `SessionWindow` sets the click. Milestone 4 replaces the bar.
   - `SessionActivity.java`: the `SessionWindow` constructor gets `savedInstanceState`; a new
     `onSaveInstanceState` calls `window.onSaveInstanceState`.
-  - `HomeActivity.java`: one line in `onCreate`, `HomeSessions.attach(this, binding.getRoot())`.
+  - `HomeActivity.java`: one line in `onCreate`, `HomeSessions.attach(this, binding.getRoot())` (removed in
+    8.3, unreached since 8.1; only 8.1's `HomeSessions.forward` stays).
   - `BookmarkListAdapter.java`: one line at the end of `onBindViewHolder`, `HomeSessions.mark(holder.itemView,
     refStr)`.
   - `ExternalDisplayManager.java`, `SessionRequestHandlerActivity.java`: the session launch is
@@ -1355,7 +1357,9 @@ hidden and overwritten at connect.
   - `auto`, **Automatic, the default** (the maintainer's choice after the device runs: "feels good on the
     tablet and phone"): the window's density times 0.75 x 100 / 160, rounded to the nearest of the steps
     below (ties keep the lower). 280 dpi gives 125 %, 320 dpi 150 %, 390 dpi 175 %, 440 dpi 200 %,
-    480 dpi 225 %. It follows the window's density: the window asks again when the density changes
+    480 dpi 225 %. Since package 8.3 a display of 10 inches or more (its diagonal) gets 1 x 100 / 160 per
+    dpi instead: the tablet's 280 dpi gives 175 % (the owner's choice), an external display at 160 dpi
+    100 %; see "Sweep (package 8.3)". It follows the window's density: the window asks again when the density changes
     (a change of the phone's display size, a move to another display). The screen shows what Automatic
     gives on this screen ("Automatic: 175 % on this screen (390 dpi)"). No documentation was found of what
     Microsoft's clients send for a density; this was not measured against them.
@@ -1633,7 +1637,7 @@ kept for a later key combination, should one be wanted.)
     the bar's buttons and the mouse);
   - a full-screen setting, "true full screen" or "keep clear of the camera" (safe area). Asked for after
     the tablet's cutout hid GNOME's clock: the session draws under the cutout, and only the bar keeps
-    clear of it;
+    clear of it (done in 8.3: "Camera cut-out", default keep clear);
   - full screen in a desktop window (done in 6.1: per window there, see "Window behaviour"). Android makes the window whole-screen without its caption. On
     leaving full screen the window stayed that way for about 7 s on the tablet before restoring, and the
     setting is app-wide;
@@ -1958,7 +1962,7 @@ screen, and a button that changes the remote scale (3.3) during a session.
     read from `WindowInsets.getRoundedCorner` (Android 12 and later): where a top corner reaches down
     to the bar's top row, that end of the bar is pushed in (`SessionBar.keepClearOfTopCorners`). The
     remote desktop still draws under a cutout beside it, as in 4.1's full screen: the "safe area or
-    true full screen" setting is still for later.
+    true full screen" setting is still for later (8.3 built it: "Sweep (package 8.3)").
   - **System bars a swipe pulls in** lie over the bar (and the picture) until they are put away after
     5 s, as in 4.1; the bar does not move for them, so the remote desktop is not resized twice per
     swipe. For a bar kept in full screen the bar places itself from the cutout and caption insets
@@ -2064,7 +2068,8 @@ screen, and a button that changes the remote scale (3.3) during a session.
     choice saved with `SessionBarSettings.save(context, host, Consumer)`, then `hide("after ...")`).
   - **Asking the server again** for anything that changes what a request carries but not the
     viewport: `window.getResizer().askAgain(cause)`.
-  - **Safe area / true full screen** (deferred): the bar already keeps clear of the cutout; the
+  - **Safe area / true full screen** (deferred; built in 8.3 as described here, through upstream's
+    safe-area padding): the bar already keeps clear of the cutout; the
     setting would subtract the cutout from the viewport (`setSystemInsets`) and pad the session view
     by it, and then a kept bar's strip needs no cutout of its own (the formula above gives that by
     itself, since the session view would be padded for it).
@@ -2874,7 +2879,7 @@ mode since Google I/O 2026 (new work is in Compose).
 
 - **Connection list** (`HomeActivity`; since 8.1 a session window's page, built by `ConnectionPage`
   in the same frame). `captantan/ConnectionList.java` (new), installed by the
-  existing `HomeSessions.attach` hook, builds a frame around upstream's views
+  existing `HomeSessions.attach` hook (since 8.1 by `ConnectionPage`; the hook was removed in 8.3), builds a frame around upstream's views
   (`res/layout/captantan_connection_list.xml`): upstream's RecyclerView is moved into it and the action
   bar is hidden.
   - **Top bar:** a Material search bar. Its menu is upstream's `home_menu` without Search and New:
@@ -2942,10 +2947,13 @@ mode since Google I/O 2026 (new work is in Compose).
   rounded blocks that wrap, links in the primary colour, the system font). `AboutActivity` styles the
   page it builds and attaches the web view (two marked lines), `HelpActivity` attaches its web view
   (one); the HTML files are not edited. The help pages still show upstream's floating toolbar, which
-  the fork hides since 4.1: out of date, only recoloured.
+  the fork hides since 4.1: out of date, only recoloured. (Package 8.3: Help opens the fork's own
+  page instead; upstream's stay in the assets, unreached.)
 - **Connecting dialog.** `SessionDialogs.java` (upstream) uses `MaterialAlertDialogBuilder`
   (`androidx.appcompat.app.AlertDialog`) and a Material circular indicator (six marked lines). Only
-  its connecting dialog is still reached; the session's prompts are the fork's since 2.1.
+  its connecting dialog is still reached; the session's prompts are the fork's since 2.1. (Package
+  8.3 put the three unreached builders, certificate, credentials and experimental feature, back to
+  upstream's lines: three marked lines.)
 - **Touch pointer and extended keyboard colours.** `aFreeRDP/src/main/res/color{,-night}/tp_*.xml`
   and `kbd_*.xml` (new) override upstream's fixed colours (with a dark set) with colour state lists of
   theme attributes, in both configurations. `tp_shadow`, `tp_leader` and `kbd_ripple` stay upstream's.
@@ -2999,8 +3007,8 @@ mode since Google I/O 2026 (new work is in Compose).
 | `utils/BookmarkListAdapter.java` | `ConnectionMenu.prepare(...)` (was 6.2's `OpenOnMenu.addTo`), `ConnectionMenu.show(popup, anchor)` instead of `popup.show()` | keep both; if upstream changes the menu's ids, `ConnectionMenu` and `OpenOnMenu` follow |
 | `application/GlobalApp.java` | `SettingsStyle.install(this)` | keep |
 | `presentation/AboutActivity.java` | `ThemedPages.attach(mWebView)`; `ThemedPages.style(this, html)` in `loadDataWithBaseURL` | keep; a new page loaded another way needs the same |
-| `presentation/HelpActivity.java` | `ThemedPages.attach(mWebView)` | keep |
-| `presentation/SessionDialogs.java` | AppCompat `AlertDialog` import, `MaterialAlertDialogBuilder` ×4, `CircularProgressIndicator` | keep; a new dialog there uses the builder too |
+| `presentation/HelpActivity.java` | `ThemedPages.attach(mWebView)` (and 8.3's `ThemedPages.openHelp`) | keep |
+| `presentation/SessionDialogs.java` | AppCompat `AlertDialog` import, `MaterialAlertDialogBuilder` for the connecting dialog (×4 until 8.3), `CircularProgressIndicator` | keep; the other three dialogs are upstream's lines and unreached |
 
 **Bypassed, not edited** (a change upstream makes there may not show; look at each at a merge):
 `home.xml` (frame added in code; its root must stay a `RelativeLayout` with `recyclerViewBookmarks`),
@@ -3081,7 +3089,7 @@ and a new connection on the desktop. HomeActivity only forwards.
     upstream's editor over it, which imports it); HomeActivity then finishes before drawing anything.
     HomeActivity has the session window's task affinity, so the launcher icon opens in the session
     window's task: one window, nothing opening and closing (`entry: the launcher icon ...`).
-    `HomeSessions.attach` stays for upstream's screen, unreached.
+    `HomeSessions.attach` stayed for upstream's screen, unreached (removed in 8.3).
   - `SessionResizeController` (ours): a connect from the page waits for the insets of the window
     without the page (the page shows the system bars; a session may hide them), at most 300 ms, so the
     remote desktop is sized once (`connect ... waits for the insets of w<n> (the connection list
@@ -3199,8 +3207,9 @@ Language, Android 13 and later) offers exactly these two; English is the default
 
 - **Italian: complete.** Every translatable string of the fork, of upstream and of the app module, and
   the About page (its licence texts and `captantan_notices.html` stay English, as licence notices
-  are never translated). The help pages stay English for Italian: they describe a toolbar the fork
-  no longer shows and are due to be rewritten or dropped.
+  are never translated). The help pages stayed English for Italian: they describe a toolbar the fork
+  no longer shows. Package 8.3 replaced them with the fork's own page, in English and Italian
+  (`captantan_help_page/`, `it_captantan_help_page/`); a new language adds its own copy.
 - **Upstream's own partial translations** (`values-de`, `-es`, `-fr`, `-ja`, `-ko`, `-nb-rNO`, `-nl`,
   `-pt-rBR`, `-sv`, `-zh`, `-zh-rTW`, about half of upstream's strings each) are still in the APK
   and Android uses them on a device whose system language is one of those: upstream's screens are
@@ -3275,7 +3284,10 @@ name and the file to add it to. A string upstream adds at a merge goes to
    `pt-BR`, `es-419`) and its plural classes to `QUANTITIES` in `.github/captantan/check_translations.py`.
 3. Optionally an About page: `aFreeRDP/src/main/assets/<language>_about_page/about.html` and
    `about_phone.html`, a copy of the English one with the prose translated; `AboutActivity` picks the
-   folder by the language code alone, so one page serves every country of a language.
+   folder by the language code alone, so one page serves every country of a language. Since
+   8.3 also the help page: `aFreeRDP/src/main/assets/<language>_captantan_help_page/help.html`, a
+   copy of `captantan_help_page/help.html` with the prose translated (same headings, list items and
+   bold terms: the compile check counts them for Italian).
 4. Run `python3 .github/captantan/check_translations.py` from the repository root (it reads XML
    only), push, and look at every screen on a device in that language for truncation.
 
@@ -3324,6 +3336,121 @@ button "Leave running", which 8.1 reuses in questions about several sessions, be
 background" (was "Lascia attiva", singular). A second test build (SHA-256 `dd7f4589...fcd3dc`,
 after the rebase) on the phone and the tablet: the owner read the close questions, the page's tab
 and "Sposta nella finestra" in Italian, and they look good.
+
+**Sweep of deferred items** (package 8.3)
+
+The items packages 6.1 to 8.2 left open: the owner's decisions, clean-up that needed none, and one
+device run for the checks that were never run. Nothing here is a new feature, except what the owner
+decided to have built here (the camera cut-out setting).
+
+- **The owner's decisions** (asked before anything was built, 2026-11-29):
+  1. **Remote scale, Automatic on the tablet** (he found 175 % right where Automatic gave 125 %):
+     weigh the screen's size. `RemoteScale.automatic(context, dpi)`: a display whose diagonal is
+     10 inches or more (`LARGE_SCREEN_INCHES`; from its full size over its physical dpi, or over the
+     density where the display reports no believable physical dpi) gets 1 x 100 / 160 per dpi
+     (`AUTO_PERCENT_PER_DPI_LARGE`, one remote pixel at 100 % per dp); a smaller one keeps 3.3's
+     0.75 x 100 / 160. The tablet (280 dpi, about 12.5 in): 175 %. The phone, both screens (well
+     under 10 in, 390 dpi): 175 % as before. An external display at 160 dpi: 100 % as before. The
+     stored value `auto` keeps its meaning (Automatic); only what it resolves to on a large screen
+     changed, and a bookmark set to a fixed value is not touched. The editor's summary and the
+     bar's menu show the result; the connect log says `... dpi, a 12.5 in display: large for
+     Automatic`.
+  2. **Safe area or true full screen**: a setting, default keep clear, built here. Settings, User
+     interface, **Camera cut-out** (`captantan_cutout`: `keep_clear`, the default, or
+     `whole_screen`; key and values permanent). Keep clear: upstream's insets code pads the
+     session for `FullScreen.cutoutToKeepClear` (the window's display cut-out inset) exactly as it
+     pads for rounded corners, so the viewport (3.2) leaves it out and the remote desktop is
+     resized to the rest; the strip under the camera stays black. It applies wherever the cut-out
+     reaches the window: the top in portrait full screen, a side in landscape, with or without the
+     status bar. A docked bar kept in full screen (4.2) needs no cut-out of its own then: its strip
+     formula gives its thickness alone, as 4.2 foresaw. A change in Settings applies at once to
+     every session window (a preference listener asks for their insets again). `whole_screen` is
+     the full screen as before.
+  3. **The help pages**: rewrite them. Help (the page's menu) opens `captantan_help_page/help.html`
+     or `<language>_captantan_help_page/help.html` (`ThemedPages.openHelp`, one marked line in
+     `HelpActivity.populate`), one page for every screen size, with no pictures (screenshots would
+     show connection and host names) and no colours of its own (`ThemedPages` styles it). It covers
+     the connection list, Back, the session bar, desktop windows and tabs, the input modes and their
+     gestures, the pen, mouse and keyboard, the remote scale and the cut-out setting. English and
+     Italian, in the glossary's words; the compile check counts headings, list items and bold
+     terms in both. Upstream's `help_page/` and `de_help_page/` stay in the assets, unedited and
+     unreached.
+  4. **Real touch to the host** (`freerdp_client_handle_touch` through the input channel: Windows'
+     own touch gestures, and GNOME 49 and later through libei): wanted, as a package of its own.
+     Nothing built here.
+  5. **A closed desktop window's tabs** (8.1's runs: they went out of sight into a minimised
+     window): a snackbar in the window that takes them, without bringing it forward:
+     "<names> moved here from a closed window" (`captantan_close_moved_here`), from
+     `ClosePrompts.afterClose`'s desktop-windowing branch through `SessionWindow.say`. A window that
+     is not visible (minimised) shows it when it is next started. Tabs that go to no window (none on
+     that display) are unchanged: the page's "Running" and the notification show them.
+  6. **A tab dragged out to a new window** opens at the drop point when one is known: let go in its
+     own window off the tab strip, the new window's top left corner is where the tab was let go
+     (`WindowBounds.forLaunchAt`: the size of the connection's stored bounds for that display, else
+     of the window it came from, kept on the display; desktop windowing only). Let go where no
+     window of the app is, Android gives no position: its connection's bounds, as before.
+- **Clean-up** (no decision needed; each checked in the source first):
+  - `SessionResizeController.connectWhenSized`: a second connect in the same window within the
+    wait already finished the waiting one first (6.1b, `another connect started in it`), also for a
+    connect waiting for 8.1's insets: nothing to change. **The insets wait** now tells the page's
+    insets apart: when the page closes and the session hides a system bar the page showed
+    (`expectInsets(why, barsHide)`), a pass that still carries the page's insets is not taken for
+    the session's (`insets ... are still the connection list's ... ms after ...; waiting for the
+    session's`); the 300 ms limit stays.
+  - **Removed, unreached since 8.1:** `HomeSessions.attach` with its frame, "Running" card and
+    search code, and its call in `HomeActivity.onCreate` (HomeActivity is back to upstream's lines
+    there; only `HomeSessions.forward` stays); `SessionSwitcher.openFromList`;
+    `Displays.watchList`; `SessionLauncher.EXTRA_NEW_CONNECTION`; `SessionWindow.Ports.failed` and
+    `disconnected` with their implementations in `SessionActivity` (upstream's `onSessionFailed` and
+    `onSessionDisconnected` stay, unreached: merge surface); the strings `captantan_back_message`,
+    `captantan_back_other_tabs` and the plural `captantan_sessions_running`, in both languages. The
+    compile check's assertions on them were changed to assert they stay gone.
+  - **SessionDialogs' certificate, credentials and experimental-feature dialogs**: unreachable
+    (only `SessionActivity`'s `OnAuthenticate`, `OnVerify*Certificate` and `OnExperimentalFeature`
+    show them, and since 2.1 no session calls those: `SessionHost` is the listener). Their three
+    builders are upstream's lines again (7.2b had restyled them); the code stays, as upstream's.
+    `floating_toolbar.xml` is left as it is.
+  - `NewWindowActivity.made` drops entries older than its 5 s freshness window (`FRESH_MS`) each
+    time one is added: an older launch is not fresh whether it made a window or not.
+  - **A launch that cannot be opened** (a shortcut or link to a deleted connection, a reference
+    upstream does not know): upstream's `closeSessionActivity` finished the window, and with
+    sessions running in the last window that raised "Close all sessions?". Now its first line asks
+    `SessionWindow.launchNotOpened()`: the window stays, shows the page (or keeps the session it
+    shows) and says "That connection no longer exists" (`captantan_launch_gone`) or "That
+    connection could not be opened" (`captantan_launch_not_opened`). Only a window that closes
+    anyway still finishes. The other callers of `closeSessionActivity` are unreached since 2.1.
+  - **A tab dropped on a text field** of a window (the page's search): when a tab is picked up,
+    `TabDrag` gives every text field of the session windows a drag listener that passes a tab's
+    drag on to its window (the drop is taken as one on the window, at the same point); any other
+    drag still reaches the field (`drag: let go on a text field of w<n>, taken as a drop on the
+    window`).
+  - **"Close all sessions?" timing**: the dialog's log says how long Android took (`"Close all
+    sessions?" shown N ms after it was asked for`); `SHOWN_CHECK_MS` (2 s) is set from the run's
+    figures (see the results).
+  - From the old list, both reported fixed by 7.1 and confirmed: the tab strip holds the bar's
+    buttons only from API 30 (`SessionTabStrip.mayHold`), and `CAPTANTAN.md` no longer cites a
+    commit for the stroke build.
+  - Log lines added for the run: `switcher: s<n> chosen in w<n> (keyboard|touch, mouse or
+    touchpad)`, `say: ...`, `cut-out ...: the remote desktop keeps clear of it|uses the whole
+    screen`, `cut-out: setting now ...`, `help: ...` (`captantan.pages`), `window bounds at the drop
+    point ...`, `launch: ... not opened in w<n> (...)`.
+- **Upstream files edited or put back** (each edit marked `captantan fork`), and how to merge them:
+
+  | File | Edit | At a merge |
+  |---|---|---|
+  | `presentation/SessionActivity.java` | `if (window.launchNotOpened()) return;` first in `closeSessionActivity`; in `onWindowInsetsChanged`, after the rounded corners, the safe-area values take `FullScreen.cutoutToKeepClear` (five lines); the `failed` and `disconnected` ports removed from the fork's `windowPorts` block | keep the hook first in `closeSessionActivity` (if upstream adds a caller that must close the window, give it its own path); keep the cut-out lines after upstream's corner block and before the paddings are applied |
+  | `presentation/HelpActivity.java` | `ThemedPages.openHelp(this, mWebView)` first in `populate` | keep; upstream's own page choice below it is unreached |
+  | `res/xml/settings_app_ui.xml` | the "Camera cut-out" `ListPreference` after "Hide Navigation Bar" | keep; the key and values are permanent |
+  | `presentation/HomeActivity.java` | put back: 2.2's `HomeSessions.attach` line removed (upstream's lines) | nothing left there but 8.1's forward |
+  | `presentation/SessionDialogs.java` | put back: three builders are `new AlertDialog.Builder(activity)` again (the import stays AppCompat's, so they build AppCompat dialogs; never shown) | nothing to do; a change upstream makes to them is not seen |
+
+  Bypassed, not edited: upstream's `help_page/` and `de_help_page/` (Help opens the fork's page);
+  `SessionActivity`'s `onSessionFailed`, `onSessionDisconnected` and its session listener
+  callbacks (unreached since 2.1/8.1).
+- **Device run:** to come (results table below).
+- **Cannot be run here** (hardware the owner does not have; nothing built for them): an RD
+  Gateway, an API 29 device, a mirrored or a second external display. Out of scope: the app-store
+  listing icon (another repository) and further languages.
 
 ## Package and version scheme
 
@@ -3445,8 +3572,8 @@ compile check runs on the merge.
      calls `captantan_stats_gfx_ready` after upstream's handler in the RDPGFX branch.
    - Package 2.2 in upstream files: `SessionActivity.java` keeps `savedInstanceState` in the
      `SessionWindow` constructor and the `onSaveInstanceState` override (if upstream adds its own
-     `onSaveInstanceState`, call `window.onSaveInstanceState` from it); `HomeActivity.java` keeps
-     `HomeSessions.attach` after the adapter is set (unreached since 8.1, kept for upstream's screen), and `BookmarkListAdapter.java` keeps `HomeSessions.mark`
+     `onSaveInstanceState`, call `window.onSaveInstanceState` from it); `HomeActivity.java` has no
+     2.2 line any more (8.3 removed `HomeSessions.attach`), and `BookmarkListAdapter.java` keeps `HomeSessions.mark`
      at the end of `onBindViewHolder`. `HomeSessions` relies on the ids `recyclerViewBookmarks`,
      `bookmark_icon1`, `bookmark_text2` and `action_search`, on the list root being a `RelativeLayout`
      (home.xml), on upstream setting the row's icon and second line on every bind, and on the search field
@@ -3661,6 +3788,10 @@ compile check runs on the merge.
      `aFreeRDP/src/main/AndroidManifest.xml`: HomeActivity keeps `taskAffinity="com.freerdp.session"`
      (SessionActivity's; the compile check asserts both) and `Theme.Captantan.Forward`, and the
      activities `captantan.NewWindowActivity` and `captantan.ClosePromptActivity` stay.
+   - Package 8.3 in upstream files: see the table in "Sweep (package 8.3)" (`SessionActivity.java`'s
+     `closeSessionActivity` and insets hooks, `HelpActivity.java`'s `openHelp`, `settings_app_ui.xml`'s
+     cut-out preference, and the lines put back to upstream's in `HomeActivity.java`,
+     `SessionDialogs.java` and `SessionActivity.java`).
    - `aFreeRDP/src/main/AndroidManifest.xml` (package 2.3): keep the four `FOREGROUND_SERVICE*`
      permissions, the `SessionKeepAliveService` service with its types and subtype property, and
      `SessionOpenActivity`, and (package 5.2) `CAPTURE_KEYBOARD`. The compile check fails if the
