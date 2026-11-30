@@ -553,7 +553,7 @@ jobs:
           grep -qF 'desktop windowing, nothing asked (' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/ClosePrompts.java || fail "a closed desktop window's sessions are asked about again (8.1: the owner found it too much)"
           # Dragging a tab to another window or out to a new one (8.1, the owner's wish).
           grep -qaF "Lcom/freerdp/freerdpcore/captantan/TabDrag;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/TabDrag"
-          for k in 'application/vnd.dev.captantan.session-tab' 'drag: ' ' picked up from ' "'s own tab strip; it stays" 'let go where no window of the app is'; do
+          for k in 'application/vnd.dev.captantan.session-tab' 'drag: ' ' picked up from ' "'s own tab strip; it stays" 'let go where no window of the app is' ': no menu (a move drags it, a release clicks it)'; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the tab drag (8.1)"
           done
           grep -qF 'new TabDrag.Starter(' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/SessionTabStrip.java || fail "the tabs can no longer be dragged"

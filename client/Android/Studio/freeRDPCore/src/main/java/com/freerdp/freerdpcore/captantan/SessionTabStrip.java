@@ -123,11 +123,11 @@ import java.util.Map;
  *
  * <p><b>Tabs.</b> A tap or click shows the tab's session in this window ({@link
  * SessionWindow#switchTo}); its close control disconnects it after asking, as the switcher and
- * the bar do; a long press or a right click opens its menu: "Open in new window" (the eject,
- * {@link SessionLauncher#openInNewWindow}; not for a window's only tab), "Move to window" for
- * each other session window (8.1) and "Disconnect"; a press that moves picks the tab up, to drop
- * it on another window or out of this one ({@link TabDrag}, 8.1). "+"
- * opens the connection list for a new connection, as the switcher's "New connection". A tab
+ * the bar do; a long press (on the touch screen, 8.1) or a right click opens its menu: "Open
+ * in new window" (the eject, {@link SessionLauncher#openInNewWindow}; not for a window's only
+ * tab), "Move to window" for each other session window (8.1) and "Disconnect"; a press that
+ * moves picks the tab up, to drop it on another window or out of this one ({@link TabDrag}, 8.1).
+ * "+" opens the connection list for a new connection, as the switcher's "New connection". A tab
  * shows a connecting session with a small progress ring and one waiting for an answer
  * (certificate, login) with the error icon; its tooltip (mouse) says the state in words. The
  * strip follows the registry: sessions starting, ending, moving between windows. The controls
@@ -885,7 +885,16 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				Log.i(TAG, "tab: " + window.getName() + " switch to " + host + " (" + tool() + ")");
 				window.switchTo(host, "its tab");
 			});
-			view.setOnLongClickListener(v -> menu("long press"));
+			view.setOnLongClickListener(v -> {
+				// Package 8.1: a touchpad's or mouse's long press opens nothing (TabDrag).
+				if (drag.longPressIsPointer())
+				{
+					Log.i(TAG, "tab: " + window.getName() + " long press of " + host + " (" +
+					               tool() + "): no menu (a move drags it, a release clicks it)");
+					return true;
+				}
+				return menu("long press (" + tool() + ")");
+			});
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
 				view.setOnContextClickListener(v -> menu("right click"));
 			restyle();

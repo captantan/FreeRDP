@@ -13,6 +13,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.Log;
 import android.view.DragEvent;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -38,8 +39,9 @@ import java.util.List;
  * </ul>
  * The drag crosses only the app's own windows ({@code DRAG_FLAG_GLOBAL_SAME_APPLICATION}, API 35;
  * {@code DRAG_FLAG_GLOBAL} before it) and carries no text: what is dragged is kept here, since
- * every window is in this process. The long press and right click menu stay as they were: the
- * drag starts only on a move before the long press. UI thread.
+ * every window is in this process. The tab menu stays on a touch screen's long press (a move
+ * before it is a drag) and on a right click; a touchpad's or mouse's long press opens nothing,
+ * so a slow drag with one finger on the touchpad still picks the tab up. UI thread.
  *
  * <p>Log (tag {@code captantan.session}, INFO): {@code drag: ...}, and {@code move: ...} from the
  * window.
@@ -86,6 +88,8 @@ final class TabDrag
 		private final int slop;
 		private float downX, downY;
 		private boolean armed;
+		/** The press is a touchpad's or a mouse's, and it was held past the long press. */
+		private boolean pointer, heldLong;
 
 		Starter(SessionWindow window, View view, SessionHost host)
 		{
@@ -93,6 +97,21 @@ final class TabDrag
 			this.view = view;
 			this.host = host;
 			this.slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+		}
+
+		/**
+		 * From the tab's long press: true if it is a touchpad's or a mouse's press, which opens no
+		 * menu (their menu is the right click), as a browser's tabs. A one-finger press on the
+		 * touchpad moves little at first, so its long press came before the drag and opened the
+		 * menu (the owner, fifth test build: the drag needed a second finger). The press goes
+		 * on: a move picks the tab up, a release is the click.
+		 */
+		boolean longPressIsPointer()
+		{
+			if (!pointer)
+				return false;
+			heldLong = true;
+			return true;
 		}
 
 		/** From the tab's touch listener: true once the tab was picked up (the touch is used). */
@@ -103,6 +122,10 @@ final class TabDrag
 				case MotionEvent.ACTION_DOWN:
 					downX = ev.getRawX();
 					downY = ev.getRawY();
+					pointer = ev.isFromSource(InputDevice.SOURCE_MOUSE);
+					heldLong = false;
+					// Its long press is no menu: no buzz for it either.
+					view.setHapticFeedbackEnabled(!pointer);
 					// A right or middle button press is the menu, not a drag.
 					armed = (ev.getButtonState() & (MotionEvent.BUTTON_SECONDARY |
 					                                MotionEvent.BUTTON_TERTIARY)) == 0;
@@ -120,9 +143,18 @@ final class TabDrag
 					view.setPressed(false);
 					return true;
 				case MotionEvent.ACTION_UP:
+					armed = false;
+					// Held still and let go: the long press opened nothing, so it is the click.
+					if (heldLong)
+					{
+						heldLong = false;
+						view.performClick();
+					}
+					return false;
 				case MotionEvent.ACTION_CANCEL:
 				case MotionEvent.ACTION_POINTER_DOWN:
 					armed = false;
+					heldLong = false;
 					return false;
 				default:
 					return false;
