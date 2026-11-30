@@ -26,7 +26,8 @@
     <string name="captantan_cert_once">Solo questa volta</string>
     <!-- Back in a session window -->
     <string name="captantan_back_message">Lasciare attiva questa sessione e tornare all\'elenco delle connessioni, oppure disconnetterla?</string>
-    <string name="captantan_back_leave">Lascia attiva</string>
+    <!-- Since 8.1 the button of prompts about one session or several: a form with no agreement -->
+    <string name="captantan_back_leave">Lascia in background</string>
     <string name="captantan_back_disconnect">Disconnetti</string>
     <string name="captantan_back_capture_note">Questa sessione reindirizza il microfono o la fotocamera, che restano attivi finché la sessione è attiva, anche quando nessuna finestra la mostra.</string>
     <!-- A session that no visible window shows ended by itself -->
@@ -189,9 +190,41 @@
     <!-- Session tabs in a desktop window's caption bar -->
     <string name="captantan_tab_close">Disconnetti %1$s</string>
     <string name="captantan_tab_new">Nuova connessione</string>
+    <!-- Package 8.1: the tab of a window's connection list (the page), and its close control -->
+    <string name="captantan_tab_page">Nuova connessione</string>
+    <string name="captantan_tab_page_close">Chiudi l\'elenco delle connessioni</string>
+    <!-- Closing a session window while sessions run (8.1). %1$s is the sessions' names, so the
+         sentence names "la sessione" / "le sessioni" for the agreement; the button is
+         captantan_back_leave, "Lascia in background", the same for one session or several. -->
+    <string name="captantan_close_all_title">Chiudere tutte le sessioni?</string>
+    <plurals name="captantan_close_all_message">
+        <item quantity="one">La sessione %1$s è ancora attiva. Lasciarla in background o disconnetterla?</item>
+        <item quantity="many">Le sessioni %1$s sono ancora attive. Lasciarle in background o disconnetterle?</item>
+        <item quantity="other">Le sessioni %1$s sono ancora attive. Lasciarle in background o disconnetterle?</item>
+    </plurals>
+    <string name="captantan_close_window_title">Chiudere questa finestra?</string>
+    <plurals name="captantan_close_window_message">
+        <item quantity="one">La sessione %1$s è ancora attiva in questa finestra. Lasciarla in background o disconnetterla?</item>
+        <item quantity="many">Le sessioni %1$s sono ancora attive in questa finestra. Lasciarle in background o disconnetterle?</item>
+        <item quantity="other">Le sessioni %1$s sono ancora attive in questa finestra. Lasciarle in background o disconnetterle?</item>
+    </plurals>
+    <string name="captantan_close_moved_title">Dalla finestra chiusa</string>
+    <plurals name="captantan_close_moved_message">
+        <item quantity="one">La sessione %1$s è stata spostata in questa finestra. Tenerla qui o disconnetterla?</item>
+        <item quantity="many">Le sessioni %1$s sono state spostate in questa finestra. Tenerle qui o disconnetterle?</item>
+        <item quantity="other">Le sessioni %1$s sono state spostate in questa finestra. Tenerle qui o disconnetterle?</item>
+    </plurals>
+    <plurals name="captantan_close_background_message">
+        <item quantity="one">La sessione %1$s resta attiva in background. Lasciarla attiva o disconnetterla?</item>
+        <item quantity="many">Le sessioni %1$s restano attive in background. Lasciarle attive o disconnetterle?</item>
+        <item quantity="other">Le sessioni %1$s restano attive in background. Lasciarle attive o disconnetterle?</item>
+    </plurals>
+    <string name="captantan_close_keep">Tieni qui</string>
+    <!-- a tab's menu (8.1): %1$s is what the other window shows (a session's name, or captantan_tab_page) -->
+    <string name="captantan_tab_move_to">Sposta nella finestra: %1$s</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
-    <string name="captantan_back_other_tabs">\"Lascia attiva\" chiude questa finestra; anche le altre sessioni nelle sue schede restano attive.</string>
+    <string name="captantan_back_other_tabs">\"Lascia in background\" chiude questa finestra; anche le altre sessioni nelle sue schede restano attive.</string>
     <!-- The connection statistics panel -->
     <string name="captantan_bar_stats">Statistiche della connessione</string>
     <string name="captantan_stats_close">Chiudi le statistiche</string>

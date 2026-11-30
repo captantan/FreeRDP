@@ -3231,6 +3231,10 @@ Modifica); setting descriptions are impersonal or noun phrases; "tu" only where 
 address the user, never "Lei". Percentages without a space (`175%`). Decimal numbers take the
 comma from the locale (`getString` formats with it), so the statistics panel shows `12,3 MB`.
 Protocol, codec and decoder names, and key names on the keys (Alt+F4, Esc), stay as they are.
+Italian adjectives agree with the noun, so a button shared by prompts about one session or several
+takes a form with no agreement ("Lascia in background", not "Lascia attiva"), and a message that
+names sessions by `%1$s` says "La sessione %1$s è..." / "Le sessioni %1$s sono..." (a
+connection's name alone has no gender to agree with).
 
 | English | Italian |
 |---|---|
@@ -3242,7 +3246,8 @@ Protocol, codec and decoder names, and key names on the keys (Alt+F4, Esc), stay
 | tab | scheda |
 | session bar | barra della sessione |
 | session switcher | selettore delle sessioni (its title: Sessioni) |
-| Leave running; running sessions | Lascia attiva; sessioni attive |
+| Leave running (the button); running sessions | Lascia in background; sessioni attive |
+| Keep (a session moved to this window) | Tieni qui |
 | key capture, system keys | cattura dei tasti, tasti di sistema |
 | trackpad (the input mode) | touchpad; a real one is "touchpad fisico" |
 | touch pointer, direct touch | puntatore touch, tocco diretto |
@@ -3313,10 +3318,10 @@ Italian and found nothing that truncates or reads wrong. One question, about "Lo
 it is one word in English too (the name of the `.rdp` field), and stays as it is. No rewording or
 layout change was needed. Not run: a device whose system language is Italian without the per-app
 setting, Android 12 and earlier (no per-app setting there; the system language decides), and the
-other upstream languages (none ships complete). Package 8.1's two new strings
-(`captantan_tab_page`, `captantan_tab_page_close`) were not merged yet when this was written:
-whichever of 8.1 and 8.2 lands second adds their Italian ("Nuova connessione", "Chiudi l'elenco
-delle connessioni"); the check names them.
+other upstream languages (none ships complete). Package 8.1 merged first; its eleven
+strings (the new-tab page's tab and the close questions) were translated at the rebase, and the
+button "Leave running", which 8.1 reuses in questions about several sessions, became "Lascia in
+background" (was "Lascia attiva", singular). Read on a device: see below.
 
 ## Package and version scheme
 
