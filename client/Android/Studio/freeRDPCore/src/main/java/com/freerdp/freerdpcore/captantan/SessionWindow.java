@@ -21,6 +21,7 @@ import android.view.WindowManager;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -69,6 +70,14 @@ import java.util.function.Consumer;
  * activity does not handle, a restore after the process died) therefore shows, or connects again,
  * the session it showed last.
  *
+ * <p><b>The page</b> (package 8.1). A window that shows no session shows the connection list,
+ * the owner's "new tab" page ({@link ConnectionPage}): when it opens with nothing to show (the
+ * launcher icon), after Back in a session (the session goes on, as a tab of the window), on "+"
+ * in a desktop window's tab strip and the switcher's links, and when its shown session ends with
+ * no other tab to show. A connection chosen on the page opens in this window ({@link
+ * #openFromPage}). A window no longer closes because it has nothing to show; it closes on Back
+ * on the page (or its × in a desktop window).
+ *
  * <p><b>What the activity still does.</b> Its views, input, toolbar, insets and dialogs are
  * upstream's. The window-side reactions to a session (bind the surface, keep the screen on, the
  * failure toast, closing) are still upstream's private methods, reached through {@link Ports};
@@ -107,6 +116,14 @@ public final class SessionWindow
 	 */
 	static final String EXTRA_TAKE = "com.freerdp.freerdpcore.captantan.take";
 
+	/**
+	 * Package 8.1: boolean extra of a SessionActivity launch: show the connection list (the page)
+	 * in the window it reaches; the session it showed goes on as a tab.
+	 */
+	static final String EXTRA_PAGE = "com.freerdp.freerdpcore.captantan.page";
+	/** Package 8.1: with {@link #EXTRA_PAGE}, open the page's search (a new connection). */
+	static final String EXTRA_PAGE_SEARCH = "com.freerdp.freerdpcore.captantan.page_search";
+
 	/** What this class needs from the activity's private parts. Implemented in SessionActivity. */
 	public interface Ports
 	{
@@ -141,6 +158,8 @@ public final class SessionWindow
 	private static final String STATE_OWN = "com.freerdp.freerdpcore.captantan.window.own";
 	/** Saved state: the tokens of the window's tabs, for the window that replaces it (6.2). */
 	private static final String STATE_TABS = "com.freerdp.freerdpcore.captantan.window.tabs";
+	/** Saved state: the window showed the page (package 8.1). */
+	private static final String STATE_PAGE = "com.freerdp.freerdpcore.captantan.window.page";
 	private static int nextNumber = 1;
 
 	private final String name = "w" + (nextNumber++);
@@ -164,6 +183,10 @@ public final class SessionWindow
 	private SessionTabStrip tabStrip; // package 6.2: a new one for another display's density
 	/** The connection statistics panel (package 7.1). */
 	private final StatsPanel stats;
+	/** The connection list, shown while the window shows no session (package 8.1). */
+	private final ConnectionPage page;
+	/** The session shown before the page, to go back to when the page closes (8.1). */
+	private SessionHost beforePage;
 	/**
 	 * Package 6.1b: opened as a window of its own (a new window: "Open in new window", the eject,
 	 * or the "Open new connections" setting), not as the session window a plain launch reaches.
@@ -205,6 +228,8 @@ public final class SessionWindow
 	private boolean started = false;
 	private boolean destroyed = false;
 	private AlertDialog backDialog;
+	/** Package 8.1: closing was asked about already, nothing more to ask (ClosePrompts). */
+	boolean closeAsked;
 	private SessionState blank;
 	/** This window's own full screen, in a desktop window (package 6.1, {@link FullScreen}). */
 	private boolean ownFullScreen = false;
@@ -235,6 +260,15 @@ public final class SessionWindow
 		this.trackpad = new TrackpadInput(this, sessionView, scrollView, input);
 		this.touchModes = new TouchModeSwitch(this, input, touchPointerView, trackpad);
 		this.pen = new PenInput(this, sessionView, trackpad);
+		// Package 8.1: a window that is closing while it is still on screen may still open the
+		// "Close all sessions?" dialog (after onDestroy, Android no longer lets the app).
+		activity.getLifecycle().addObserver(new androidx.lifecycle.DefaultLifecycleObserver() {
+			@Override public void onPause(androidx.lifecycle.LifecycleOwner owner)
+			{
+				if (activity.isFinishing() && !activity.isChangingConfigurations())
+					ClosePrompts.windowFinishing(SessionWindow.this);
+			}
+		});
 		this.keyCapture = new KeyCaptureController(this);
 		bar.watchKeyCapture(keyCapture);
 		this.night = activity.getResources().getConfiguration().uiMode &
@@ -246,6 +280,7 @@ public final class SessionWindow
 		                         ? savedInstanceState.getParcelable(STATE_SHOWN)
 		                         : null;
 		final Intent launch = activity.getIntent();
+		NewWindowActivity.opened(launch); // package 8.1: the new-window launch that made it
 		this.ownWindow = (savedInstanceState != null)
 		                     ? savedInstanceState.getBoolean(STATE_OWN, false)
 		                     : launch != null &&
@@ -253,6 +288,8 @@ public final class SessionWindow
 		                           !launch.getBooleanExtra(EXTRA_SESSION_WINDOW, false);
 		if (shown != null)
 			activity.setIntent(shown);
+		else if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_PAGE, false))
+			activity.setIntent(pageIntent(activity, false)); // package 8.1: it showed the page
 		Log.i(TAG, "window open: " + name + (shown != null ? " (recreated)" : "") +
 		               (ownWindow ? ", a window of its own" : ", the session window") + ", on " +
 		               Displays.where(activity) + ", desktop windowing " +
@@ -263,6 +300,8 @@ public final class SessionWindow
 		                             ? savedInstanceState.getStringArray(STATE_TABS)
 		                             : null);
 		this.tabStrip = new SessionTabStrip(this);
+		TabDrag.install(this); // package 8.1: a tab dragged from another window lands here
+		this.page = new ConnectionPage(this);
 
 		// The switcher's button on upstream's floating toolbar (floating_toolbar.xml). The toolbar
 		// already makes it draggable like its other buttons; a tap opens the switcher. Since
@@ -330,6 +369,13 @@ public final class SessionWindow
 		tabStrip.update(on ? "full screen" : "full screen left");
 	}
 
+	/** The tab strip's own row (no caption bar), in pixels, for the page (package 8.1). */
+	void tabStripRowChanged(int px)
+	{
+		if (page != null)
+			page.setExtraTop(px);
+	}
+
 	/** Whether the bar's buttons are on the tab strip instead of the bar (package 6.1b). */
 	boolean barInTabStrip()
 	{
@@ -353,6 +399,35 @@ public final class SessionWindow
 	public SessionHost getHost()
 	{
 		return host;
+	}
+
+	/** Whether the window shows the connection list (package 8.1). */
+	public boolean isPageShown()
+	{
+		return page != null && page.isShown();
+	}
+
+	/** The session window of an activity, or null (not a session window, or closed). */
+	static SessionWindow of(android.app.Activity activity)
+	{
+		if (!(activity instanceof SessionActivity))
+			return null;
+		for (SessionWindow w : SessionTabs.getWindows())
+		{
+			if (w.activity == activity)
+				return w;
+		}
+		return null;
+	}
+
+	/** Package 8.1: a launch that shows the page in the session window it reaches. No flags. */
+	static Intent pageIntent(android.content.Context context, boolean search)
+	{
+		final Intent intent = new Intent(context, SessionActivity.class);
+		intent.putExtra(EXTRA_PAGE, true);
+		if (search)
+			intent.putExtra(EXTRA_PAGE_SEARCH, true);
+		return intent;
 	}
 
 	// ****************************************************************************
@@ -405,6 +480,17 @@ public final class SessionWindow
 	 */
 	public boolean attachExisting(Intent intent)
 	{
+		// Package 8.1: a launch that asks for the page, or for nothing (the launcher icon's
+		// window, a restore of a window that showed the page): the window shows the page. Before,
+		// a window opened with nothing to show closed.
+		if (intent == null || intent.getBooleanExtra(EXTRA_PAGE, false) || !namesALaunch(intent))
+		{
+			showPage(intent != null && intent.getBooleanExtra(EXTRA_PAGE, false)
+			             ? "opened for it"
+			             : "opened with no session to show: " + describe(intent),
+			         intent != null && intent.getBooleanExtra(EXTRA_PAGE_SEARCH, false));
+			return true;
+		}
 		final SessionHost live = lookup(intent);
 		if (live == null)
 			return false;
@@ -423,15 +509,30 @@ public final class SessionWindow
 	 */
 	public boolean leaveFor(Intent intent)
 	{
+		if (NewWindowActivity.misdelivered(this, intent))
+		{
+			// Package 8.1: a new-window launch that Android handed to this window: it is sent
+			// again from a window of no session; this window keeps what it shows.
+			activity.setIntent(host != null ? SessionLauncher.intentFor(activity, host)
+			                                : pageIntent(activity, false));
+			return false;
+		}
+		if (intent != null && intent.getBooleanExtra(EXTRA_PAGE, false))
+		{
+			// Package 8.1: the page is asked for (the switcher, a notification of a session that
+			// is gone): the shown session goes on as a tab.
+			showPage("a launch asked for it", intent.getBooleanExtra(EXTRA_PAGE_SEARCH, false));
+			return false;
+		}
 		if (!namesALaunch(intent))
 		{
 			// The system bringing the task back with an intent of its own (seen in desktop
 			// windowing on 2026-11-27): nothing is asked for, so the window keeps what it shows.
 			Log.i(TAG, "launch names no session, ignored in " + name + " (keeps " +
-			               (host != null ? host.toString() : "no session") + "): " +
+			               (host != null ? host.toString() : "the connection list") + "): " +
 			               describe(intent));
-			if (host != null)
-				activity.setIntent(SessionLauncher.intentFor(activity, host));
+			activity.setIntent(host != null ? SessionLauncher.intentFor(activity, host)
+			                                : pageIntent(activity, false));
 			return false;
 		}
 		final SessionHost target = lookup(intent);
@@ -547,6 +648,9 @@ public final class SessionWindow
 		final String stale =
 		    destroyed ? "its window was closed"
 		              : activity.isFinishing() ? "its window is closing"
+		              : (asked == null && activity.getIntent() != null &&
+		                 activity.getIntent().getBooleanExtra(EXTRA_PAGE, false))
+		                  ? "its window shows the connection list again" // package 8.1
 		                                       : (asked != null && !asked.equals(key))
 		                                             ? "its window was given another launch"
 		                                             : null;
@@ -634,6 +738,8 @@ public final class SessionWindow
 		}
 
 		release("window shows another session");
+		// Package 8.1: the page goes; the session takes the tab.
+		final boolean fromPage = hidePage(target);
 
 		host = target;
 		// It is this window's tab from now on (package 6.1b); before attach(), so that a window
@@ -670,19 +776,177 @@ public final class SessionWindow
 		tabStrip.update("shown");
 		// The statistics follow the shown session (package 7.1).
 		stats.onShownChanged("shown");
+		if (fromPage)
+			Log.i(TAG, "page: " + name + "'s tab becomes " + target + " (" +
+			               (connected ? "connected, no reconnect" : "connecting") + ")");
+	}
+
+	// ****************************************************************************
+	// The page (package 8.1)
+
+	/**
+	 * The window shows the connection list: the session it shows, if any, goes on as its tab
+	 * (Back, "+", the switcher's links), and nothing of the window reaches a session any more.
+	 */
+	void showPage(String why, boolean search)
+	{
+		if (destroyed || activity.isFinishing())
+			return;
+		final SessionHost was = host;
+		if (was != null)
+		{
+			beforePage = was;
+			release("the connection list is shown (" + why + ")");
+		}
+		// A connection still loading for this window is not wanted any more.
+		dropUnstarted();
+		stats.close("the connection list");
+		// Keyboard focus to the page: nothing is typed into the session view behind it.
+		sessionView.clearFocus();
+		sessionView.setFocusable(false);
+		page.show(why, search);
+		activity.setIntent(pageIntent(activity, false));
+		// The page is a normal screen: the system bars show (FullScreen asks isPageShown).
+		activity.hideSystemBars();
+		ViewCompat.requestApplyInsets(activity.getWindow().getDecorView());
+		tabStrip.update("the connection list");
+		SessionRegistry.focusedSessionChanged(this);
+		SessionRegistry.changed(); // the switcher and other pages say where sessions are
+	}
+
+	/** The page goes because {@code target} takes the window. True if it was shown. */
+	private boolean hidePage(SessionHost target)
+	{
+		if (!page.isShown())
+			return false;
+		page.hide(target + " takes the window");
+		sessionView.setFocusable(true);
+		sessionView.setFocusableInTouchMode(true);
+		sessionView.requestFocus();
+		// The system bars go again as the settings say; a connect waits for those insets.
+		resizer.expectInsets("the connection list closed");
+		activity.hideSystemBars();
+		ViewCompat.requestApplyInsets(activity.getWindow().getDecorView());
+		return true;
 	}
 
 	/**
-	 * Lets go of the session and goes back to the connection list; the session goes on. The window
-	 * closes: an empty session window has nothing to show.
+	 * A connection chosen on the page (a tap, Enter in the search, the row menu's Connect): it
+	 * opens in this window, or where "Open new connections" says ({@link
+	 * SessionLauncher#launchFromPage}).
+	 */
+	void openFromPage(String connectionReference)
+	{
+		if (destroyed || !page.isShown())
+			return;
+		SessionLauncher.launchFromPage(this, connectionReference, null);
+	}
+
+	/**
+	 * Package 8.1: the page was used to open a connection in another window (the setting "In a
+	 * new window"): the window goes back to the tab it showed, or closes if the page was all it had.
+	 */
+	void pageOpenedElsewhere()
+	{
+		if (destroyed || !page.isShown())
+			return;
+		closePage("its connection opened in another window");
+	}
+
+	/**
+	 * The page closes (Back on it in a desktop window, its tab's ×, a connection opened from it in
+	 * another window): the window shows the tab it showed before, else another of its tabs; with
+	 * none the window closes.
+	 */
+	void closePage(String why)
+	{
+		if (destroyed || !page.isShown())
+			return;
+		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
+		final SessionHost back = (beforePage != null && tabs.contains(beforePage))
+		                             ? beforePage
+		                             : (tabs.isEmpty() ? null : tabs.get(tabs.size() - 1));
+		if (back != null)
+		{
+			Log.i(TAG, "page: " + name + " closes the connection list (" + why + "), back to " +
+			               back);
+			switchTo(back, "the connection list closed");
+			return;
+		}
+		closeWindow(why);
+	}
+
+	/** Package 8.1: the window closes from its page (with nothing to show, or after Back). */
+	private void closeWindow(String why)
+	{
+		Log.i(TAG, "page: " + name + " closes the connection list (" + why + "): the window " +
+		               "closes, " + SessionRegistry.getSessions().size() + " session(s) live");
+		activity.finish();
+	}
+
+	/**
+	 * Back in a session (package 8.1): the window shows the connection list, and the session goes
+	 * on as its tab, without a question (before, Back asked "Leave running" or "Disconnect"). A
+	 * session that redirects the microphone or the camera says so: they stay on.
 	 */
 	public void leave()
 	{
-		release("left for the connection list");
-		dropUnstarted();
-		// on this window's display (package 6.2)
-		SessionLauncher.showConnectionList(activity, false);
-		activity.finish();
+		final SessionHost was = host;
+		if (was == null)
+			return;
+		Log.i(TAG, "Back: " + name + " " + was + " -> the connection list (" + was +
+		               " keeps running" + (was.redirectsMicrophoneOrCamera()
+		                                       ? ", with its microphone or camera on)"
+		                                       : ")"));
+		showPage("Back from " + was, false);
+		if (was.redirectsMicrophoneOrCamera())
+			toast(activity.getText(R.string.captantan_back_capture_note));
+	}
+
+	/** Package 8.1: the other open session windows, the one used last first (the tab menu). */
+	java.util.List<SessionWindow> otherWindows()
+	{
+		final java.util.List<SessionWindow> all = SessionTabs.getWindows();
+		final java.util.List<SessionWindow> out = new java.util.ArrayList<>();
+		for (int i = all.size() - 1; i >= 0; i--)
+		{
+			final SessionWindow w = all.get(i);
+			if (w != this && !w.destroyed && !w.activity.isFinishing())
+				out.add(w);
+		}
+		return out;
+	}
+
+	/** Package 8.1: how the tab menu names this window: what it shows. */
+	String describeForMenu()
+	{
+		if (host != null)
+			return host.getTitle();
+		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
+		return tabs.isEmpty() ? activity.getString(R.string.captantan_tab_page)
+		                      : tabs.get(tabs.size() - 1).getTitle();
+	}
+
+	/**
+	 * Package 8.1 (the owner's review): one of this window's tabs moves to {@code to}, which shows
+	 * it and comes to the front. If this window showed it, it shows its next tab, or closes if it
+	 * was its only one (as for the eject).
+	 */
+	/** Package 8.1 (TabDrag): whether this window's tab strip is at {@code x, y} (window px). */
+	boolean tabStripUnder(int x, int y)
+	{
+		return tabStrip != null && tabStrip.isUnder(x, y);
+	}
+
+	void moveTab(SessionHost tab, SessionWindow to, String askedFrom)
+	{
+		if (destroyed || to == null || to == this || to.destroyed || tab == null ||
+		    !tab.isLive() || tab.isEnding())
+			return;
+		Log.i(TAG, "move: " + tab + " from " + name + " to " + to.getName() + " (" + askedFrom +
+		               "; " + Displays.of(activity) + " -> " + Displays.of(to.activity) + ")");
+		to.show(tab);
+		SessionLauncher.bringToFront(to, name + " (a tab moved there)");
 	}
 
 	/**
@@ -722,7 +986,7 @@ public final class SessionWindow
 			if (next.isLive() && !next.isEnding())
 				show(next);
 			else if (!showNextTab(next, "gone too"))
-				activity.finish();
+				showPage(next + " is gone too", false); // package 8.1: was finish()
 		});
 		return true;
 	}
@@ -941,36 +1205,31 @@ public final class SessionWindow
 	{
 		if (from != host)
 			return;
-		// Package 6.1b: a desktop window with other tabs shows the next one instead of closing.
-		if (SessionLauncher.isDesktopWindowing(activity) &&
-		    SessionTabs.neighbour(this, from) != null)
-		{
-			// What upstream's handlers would say, without closing the window.
-			if (failed && !quiet)
-				toast(activity.getText(R.string.error_connection_failure));
-			unbind(false);
-			host = null;
-			bar.onReleased();
-			touchModes.onReleased();
-			ports.setSession(null);
-			from.detach(this, "session ended");
-			titleChanged();
-			stats.onShownChanged("session ended");
-			showNextTab(from, failed ? "its session failed or was ended" : "its session ended");
-			return;
-		}
-		// Upstream's handlers read the activity's session field, so they run before it is cleared.
-		if (failed)
-			ports.failed(quiet);
-		else
-			ports.disconnected();
+		// What upstream's handlers would say (onSessionFailed's toast), without closing the
+		// window: a desktop window with other tabs shows the next one (package 6.1b), any other
+		// window the connection list (package 8.1; before, it closed).
+		if (failed && !quiet)
+			toast(activity.getText(R.string.error_connection_failure));
 		unbind(false);
 		host = null;
 		bar.onReleased();
+		touchModes.onReleased();
 		ports.setSession(null);
 		from.detach(this, "session ended");
 		titleChanged();
 		stats.onShownChanged("session ended");
+		final String why = failed ? "its session failed or was ended" : "its session ended";
+		if (SessionLauncher.isDesktopWindowing(activity) &&
+		    SessionTabs.neighbour(this, from) != null)
+		{
+			showNextTab(from, why);
+			return;
+		}
+		// Posted: this runs inside the session's last callback.
+		sessionView.post(() -> {
+			if (!destroyed && host == null && !page.isShown())
+				showPage(from + ": " + why, false);
+		});
 	}
 
 	// ****************************************************************************
@@ -983,6 +1242,7 @@ public final class SessionWindow
 		resizer.onStart();
 		keyCapture.onStart();
 		stats.onStart();
+		page.onStart();
 		if (host != null)
 		{
 			host.setPainting(true);
@@ -1004,6 +1264,7 @@ public final class SessionWindow
 		resizer.onStop();
 		keyCapture.onStop();
 		stats.onStop();
+		page.onStop();
 		if (host != null)
 			host.setPainting(false);
 	}
@@ -1017,6 +1278,7 @@ public final class SessionWindow
 		if (host != null && host.isLive())
 			outState.putParcelable(STATE_SHOWN, SessionLauncher.intentFor(activity, host));
 		outState.putBoolean(STATE_OWN, ownWindow);
+		outState.putBoolean(STATE_PAGE, host == null && page.isShown()); // package 8.1
 		// Package 6.2: the tabs, for a window that replaces this one (SessionTabs.closed).
 		final java.util.List<SessionHost> tabs = SessionTabs.tabsOf(this);
 		final String[] tokens = new String[tabs.size()];
@@ -1072,6 +1334,7 @@ public final class SessionWindow
 		tabStrip.barButtonsChanged(); // the bar was inflated again
 		stats.rebuild();
 		trackpad.densityChanged();
+		page.rebuild("density changed");
 		if (host != null && bound)
 			host.replayPointer(activity);
 		Log.i(TAG, "density changed in " + name + " (" + what + ", " + Displays.of(activity) +
@@ -1096,6 +1359,7 @@ public final class SessionWindow
 		bar.rebuild();
 		tabStrip.rebuild();
 		stats.rebuild();
+		page.rebuild("ui mode changed");
 		if (host != null && bound)
 			host.replayPointer(activity);
 		Log.i(TAG, "ui mode changed in " + name + ": key bar, touch pointer and session bar rebuilt");
@@ -1124,7 +1388,40 @@ public final class SessionWindow
 		final SessionHost shownNow = host;
 		if (shownNow == null)
 		{
-			activity.finish();
+			// Package 8.1: the page. An open search closes first; then in a desktop window with
+			// tabs the page closes (back to a tab). Else the window closes: if sessions would go
+			// on, it asks first (ClosePrompts); if not, as upstream's list did, it asks only if
+			// upstream's "ask on exit" setting is on.
+			if (page.onBack())
+				return true;
+			if (!page.isShown())
+			{
+				activity.finish(); // a window still opening
+				return true;
+			}
+			if (SessionLauncher.isDesktopWindowing(activity) &&
+			    !SessionTabs.tabsOf(this).isEmpty())
+			{
+				closePage("Back");
+				return true;
+			}
+			if (backDialog != null && backDialog.isShowing())
+				return true;
+			if (ClosePrompts.askBeforeClosing(this, () -> closeWindow("Back")))
+				return true;
+			if (com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity.getAskOnExit(
+			        activity))
+			{
+				backDialog = new MaterialAlertDialogBuilder(activity)
+				                 .setTitle(R.string.dlg_title_exit)
+				                 .setMessage(R.string.dlg_msg_exit)
+				                 .setPositiveButton(R.string.yes, (d, w) -> closeWindow("Back"))
+				                 .setNegativeButton(R.string.no, null)
+				                 .create();
+				backDialog.show();
+				return true;
+			}
+			closeWindow("Back");
 			return true;
 		}
 		// An open statistics panel closes first (package 7.1).
@@ -1132,31 +1429,9 @@ public final class SessionWindow
 			return true;
 		if (bar.leaveFullScreen("Back"))
 			return true;
-		if (backDialog != null && backDialog.isShowing())
-			return true;
-		backDialog =
-		    new MaterialAlertDialogBuilder(activity)
-		        .setTitle(shownNow.getTitle())
-		        .setMessage(backMessage(shownNow))
-		        .setPositiveButton(R.string.captantan_back_leave, (d, w) -> leave())
-		        .setNegativeButton(R.string.captantan_back_disconnect,
-		                           (d, w) -> shownNow.disconnect("asked for in " + name))
-		        .setNeutralButton(android.R.string.cancel, null)
-		        .create();
-		backDialog.show();
+		// Package 8.1: no question; the session goes on as a tab, the page shows.
+		leave();
 		return true;
-	}
-
-	/** The Back question, with a warning when leaving the session leaves a microphone or camera on. */
-	private CharSequence backMessage(SessionHost session)
-	{
-		String question = activity.getString(R.string.captantan_back_message);
-		// Package 6.1b: "Leave running" closes the window with all its tabs.
-		if (SessionLauncher.isDesktopWindowing(activity) && SessionTabs.tabsOf(this).size() > 1)
-			question += "\n\n" + activity.getString(R.string.captantan_back_other_tabs);
-		if (!session.redirectsMicrophoneOrCamera())
-			return question;
-		return question + "\n\n" + activity.getString(R.string.captantan_back_capture_note);
 	}
 
 	/**
@@ -1169,12 +1444,15 @@ public final class SessionWindow
 			return;
 		destroyed = true;
 		SessionSwitcher.closeFor(activity);
+		ClosePrompts.windowClosing(this);
+		TabDrag.uninstall(this);
 		release("window closed");
 		// Its other tabs go to the session window used last (package 6.1b), on the same display
 		// first; a window the system recreates keeps them for its successor (6.2).
 		SessionTabs.closed(this, activity.isFinishing());
 		tabStrip.onDestroy();
 		stats.onDestroy();
+		page.onDestroy();
 		keyCapture.onDestroy();
 		resizer.onDestroy();
 		bar.onDestroy();

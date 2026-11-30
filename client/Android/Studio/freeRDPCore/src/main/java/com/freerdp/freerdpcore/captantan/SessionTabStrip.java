@@ -123,9 +123,11 @@ import java.util.Map;
  *
  * <p><b>Tabs.</b> A tap or click shows the tab's session in this window ({@link
  * SessionWindow#switchTo}); its close control disconnects it after asking, as the switcher and
- * the bar do; a long press or a right click opens its menu: "Open in new window" (the eject,
- * {@link SessionLauncher#openInNewWindow}; not for a window's only tab) and "Disconnect". "+"
- * opens the connection list for a new connection, as the switcher's "New connection". A tab
+ * the bar do; a long press (on the touch screen, 8.1) or a right click opens its menu: "Open
+ * in new window" (the eject, {@link SessionLauncher#openInNewWindow}; not for a window's only
+ * tab), "Move to window" for each other session window (8.1) and "Disconnect"; a press that
+ * moves picks the tab up, to drop it on another window or out of this one ({@link TabDrag}, 8.1).
+ * "+" opens the connection list for a new connection, as the switcher's "New connection". A tab
  * shows a connecting session with a small progress ring and one waiting for an answer
  * (certificate, login) with the error icon; its tooltip (mouse) says the state in words. The
  * strip follows the registry: sessions starting, ending, moving between windows. The controls
@@ -184,6 +186,10 @@ final class SessionTabStrip implements SessionRegistry.Listener
 	private final Map<String, MaterialButton> toolButtons = new LinkedHashMap<>();
 	private final Map<SessionHost, Tab> tabs = new HashMap<>();
 	private List<SessionHost> order = new ArrayList<>();
+	/** Package 8.1: the tab of the window's page (the connection list), while it is shown. */
+	private PageTab pageTab;
+	/** Package 8.1: the window shows its page, and the strip its tab after the session tabs. */
+	private boolean pageShown;
 
 	private boolean desktop;
 	private boolean transparentCaption;
@@ -276,8 +282,9 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		                  24);
 		plus.setOnClickListener(v -> {
 			Log.i(TAG, "tab: " + window.getName() + " \"+\" (" + tool() + "): the connection list " +
-			               "for a new connection");
-			SessionLauncher.showConnectionList(activity, true);
+			               "for a new connection, in this window");
+			// Package 8.1: a tab of this window that shows the connection list (the page).
+			window.showPage("\"+\" on the tab strip", true);
 		});
 		row.addView(plus, new LinearLayout.LayoutParams(dp(PLUS_DP), dp(PLUS_DP), 0f));
 		((LinearLayout.LayoutParams)plus.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
@@ -358,9 +365,22 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		strip.setBackgroundColor(stripColor());
 		for (Tab t : tabs.values())
 			t.restyle();
+		if (pageTab != null)
+			pageTab.restyle();
 		lightCaption = null;
 		barButtonsChanged(); // the bar was inflated again
 		refresh("ui mode changed");
+	}
+
+	/** Package 8.1 (TabDrag): whether the strip is shown at {@code x, y} (window pixels). */
+	boolean isUnder(int x, int y)
+	{
+		if (destroyed || strip.getVisibility() != View.VISIBLE || strip.getHeight() == 0)
+			return false;
+		final int[] at = new int[2];
+		strip.getLocationInWindow(at);
+		return x >= at[0] && x < at[0] + strip.getWidth() && y >= at[1] &&
+		    y < at[1] + strip.getHeight();
 	}
 
 	void onDestroy()
@@ -457,7 +477,11 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		updateHolds(why);
 		final List<SessionHost> now = desktop ? SessionTabs.tabsOf(window) : new ArrayList<>();
 		final SessionHost shown = window.getHost();
-		titleView.setText(shown != null ? shown.getTitle() : "");
+		// Package 8.1: the page's tab, after the session tabs, while the window shows the list.
+		pageShown = desktop && shown == null && window.isPageShown();
+		titleView.setText(shown != null ? shown.getTitle()
+		                  : pageShown   ? activity.getString(R.string.captantan_tab_page)
+		                                : "");
 		if (desktop && shown != null && !now.contains(shown))
 			now.add(shown);
 
@@ -475,11 +499,23 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				reorder = true;
 			}
 		}
+		if (pageShown && pageTab == null)
+		{
+			pageTab = new PageTab();
+			reorder = true;
+		}
+		else if (!pageShown && pageTab != null)
+		{
+			tabRow.removeView(pageTab.view);
+			pageTab = null;
+		}
 		if (reorder)
 		{
 			tabRow.removeAllViews();
 			for (SessionHost h : now)
 				tabRow.addView(tabs.get(h).view);
+			if (pageTab != null)
+				tabRow.addView(pageTab.view);
 		}
 		order = now;
 		final StringBuilder log = new StringBuilder();
@@ -491,8 +527,12 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				log.append(", ");
 			log.append(h).append(h == shown ? " (shown)" : "").append(t.stateSuffix());
 		}
+		if (pageShown)
+			log.append(log.length() > 0 ? ", " : "").append("the connection list (shown)");
 		final String text = "tabs " + window.getName() + ": " +
-		                    (now.isEmpty() ? "none" : now.size() + ": " + log);
+		                    (now.isEmpty() && !pageShown
+		                         ? "none"
+		                         : (now.size() + (pageShown ? 1 : 0)) + ": " + log);
 		if (!text.equals(lastTabsLog))
 		{
 			lastTabsLog = text;
@@ -546,7 +586,7 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		String caption = "";
 		if (!desktop || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
 			reason = "not a desktop window";
-		else if (order.isEmpty())
+		else if (order.isEmpty() && !pageShown)
 			reason = "no session";
 		else
 		{
@@ -595,11 +635,14 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		// area. When the window's tabs do not fit at their least width, the window is compact: the
 		// shown tab alone, and the switcher's button.
 		final int width = Math.max(0, right - left);
-		final int n = Math.max(1, order.size());
+		final int n = Math.max(1, order.size() + (pageShown ? 1 : 0));
 		int shownTools = 0;
 		for (MaterialButton b : toolButtons.values())
 			if (b.getVisibility() != View.GONE)
 				shownTools++;
+		// Package 8.1: the page has no session, so none of the bar's buttons.
+		if (pageShown)
+			shownTools = 0;
 		// Package 7.1: the strip holds the bar's buttons only if, even compact, the shown tab
 		// gets its least width and the drag area its 72 dp; otherwise the title only, and the bar.
 		final int toolsWanted = (mayHold() && p != Place.NONE) ? shownTools * dp(TOOL_DP) : 0;
@@ -673,6 +716,8 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		// A row of its own takes space from the remote desktop; the caption bar's does not.
 		if (window.getResizer().setTabStripTop(p == Place.ROW ? height : 0))
 			strip.post(() -> ViewCompat.requestApplyInsets(activity.getWindow().getDecorView()));
+		// And from the page (package 8.1), whose top bar goes below it.
+		window.tabStripRowChanged(p == Place.ROW ? height : 0);
 		styleCaption();
 
 		final String log =
@@ -684,7 +729,7 @@ final class SessionTabStrip implements SessionRegistry.Listener
 		                   "bar's buttons (needs " + Math.round(compactNeeds / density) +
 		                   " dp): the session bar instead"
 		                     : reason + ", " + height + " px high at y " + top + ", from x " + left +
-		                           " to " + right + caption + "; " + order.size() + " tab(s) of " +
+		                           " to " + right + caption + "; " + n + " tab(s) of " +
 		                           Math.round(tw / density) + " dp" +
 		                           (small ? ", compact: the shown one and the switcher" : "") +
 		                           (tw0 > 0 ? ", the bar's " + shownTools + " buttons" : "") +
@@ -710,13 +755,16 @@ final class SessionTabStrip implements SessionRegistry.Listener
 	{
 		final SessionHost shown = window.getHost();
 		final int width = tabWidth > 0 ? tabWidth : dp(TAB_MAX_DP);
+		if (pageTab != null)
+			pageTab.layOut(width);
 		for (int i = 0; i < order.size(); i++)
 		{
 			final SessionHost h = order.get(i);
 			final Tab t = tabs.get(h);
 			if (t == null)
 				continue;
-			final boolean visible = !compact || h == shown || (shown == null && i == 0);
+			final boolean visible =
+			    !compact || h == shown || (shown == null && !pageShown && i == 0);
 			final boolean divider = !compact && h != shown && i + 1 < order.size() &&
 			                        order.get(i + 1) != shown;
 			t.layOut(visible, width, divider);
@@ -821,9 +869,11 @@ final class SessionTabStrip implements SessionRegistry.Listener
 			});
 			view.addView(close, new LinearLayout.LayoutParams(dp(CLOSE_DP), dp(CLOSE_DP)));
 
+			// Package 8.1: a press that moves picks the tab up, to another window (TabDrag).
+			final TabDrag.Starter drag = new TabDrag.Starter(window, view, host);
 			view.setOnTouchListener((v, ev) -> {
 				noteTool(ev);
-				return false;
+				return drag.onTouch(ev);
 			});
 			view.setOnClickListener(v -> {
 				if (host == window.getHost())
@@ -835,7 +885,16 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				Log.i(TAG, "tab: " + window.getName() + " switch to " + host + " (" + tool() + ")");
 				window.switchTo(host, "its tab");
 			});
-			view.setOnLongClickListener(v -> menu("long press"));
+			view.setOnLongClickListener(v -> {
+				// Package 8.1: a touchpad's or mouse's long press opens nothing (TabDrag).
+				if (drag.longPressIsPointer())
+				{
+					Log.i(TAG, "tab: " + window.getName() + " long press of " + host + " (" +
+					               tool() + "): no menu (a move drags it, a release clicks it)");
+					return true;
+				}
+				return menu("long press (" + tool() + ")");
+			});
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
 				view.setOnContextClickListener(v -> menu("right click"));
 			restyle();
@@ -916,8 +975,17 @@ final class SessionTabStrip implements SessionRegistry.Listener
 				m.getMenu()
 				    .add(Menu.NONE, eject, 1, R.string.captantan_switcher_open_new_window)
 				    .setIcon(R.drawable.captantan_ic_open_in_new_window);
+			// Package 8.1 (the owner's review): "Move to" each other session window.
+			final java.util.List<SessionWindow> others = window.otherWindows();
+			final int moveBase = 100;
+			for (int i = 0; i < others.size(); i++)
+				m.getMenu()
+				    .add(Menu.NONE, moveBase + i, 2,
+				         activity.getString(R.string.captantan_tab_move_to,
+				                            others.get(i).describeForMenu()))
+				    .setIcon(R.drawable.captantan_ic_open_in_new_window);
 			m.getMenu()
-			    .add(Menu.NONE, disconnect, 2, R.string.captantan_switcher_disconnect)
+			    .add(Menu.NONE, disconnect, 3, R.string.captantan_switcher_disconnect)
 			    .setIcon(R.drawable.captantan_ic_disconnect);
 			m.setOnMenuItemClickListener(item -> {
 				if (item.getItemId() == eject)
@@ -925,6 +993,12 @@ final class SessionTabStrip implements SessionRegistry.Listener
 					Log.i(TAG, "tab: " + window.getName() + " open " + host + " in a new window");
 					SessionLauncher.openInNewWindow(activity, host,
 					                                "its tab's menu in " + window.getName());
+				}
+				else if (item.getItemId() >= moveBase &&
+				         item.getItemId() < moveBase + others.size())
+				{
+					window.moveTab(host, others.get(item.getItemId() - moveBase),
+					               "its tab's menu");
 				}
 				else
 				{
@@ -934,6 +1008,93 @@ final class SessionTabStrip implements SessionRegistry.Listener
 			});
 			MaterialMenu.show(view, m.getMenu(), disconnect); // 7.2b: the Material 3 menu
 			return true;
+		}
+	}
+
+	// ****************************************************************************
+	// The page's tab (package 8.1)
+
+	/**
+	 * The tab of the window's page: "New connection" with the "+" icon, always the shown one (it
+	 * exists only while the page is shown), after the session tabs. Its × closes the page: back to
+	 * the tab shown before, or the window closes if it has none ({@link SessionWindow#closePage}).
+	 */
+	private final class PageTab
+	{
+		final LinearLayout view;
+		final ImageView icon;
+		final TextView title;
+		final MaterialButton close;
+		final TabBackground background;
+
+		PageTab()
+		{
+			view = new LinearLayout(activity);
+			view.setOrientation(LinearLayout.HORIZONTAL);
+			view.setGravity(Gravity.CENTER_VERTICAL);
+			view.setPaddingRelative(dp(TAB_GAP_DP) / 2 + dp(10), 0, dp(TAB_GAP_DP) / 2 + dp(2), 0);
+			view.setFocusable(false);
+			background = new TabBackground();
+			view.setBackground(background);
+			view.setForeground(pillRipple());
+
+			icon = new ImageView(activity);
+			icon.setImageResource(R.drawable.captantan_ic_add);
+			final LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(16), dp(16));
+			ilp.setMarginEnd(dp(8));
+			view.addView(icon, ilp);
+
+			title = new TextView(activity);
+			title.setSingleLine(true);
+			title.setEllipsize(TextUtils.TruncateAt.END);
+			final TypedValue tv = new TypedValue();
+			if (activity.getTheme().resolveAttribute(
+			        com.google.android.material.R.attr.textAppearanceLabelLarge, tv, true))
+				title.setTextAppearance(tv.resourceId);
+			title.setText(R.string.captantan_tab_page);
+			view.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT,
+			                                                  1f));
+
+			close = iconButton(R.drawable.captantan_ic_close,
+			                   activity.getString(R.string.captantan_tab_page_close), 16);
+			close.setOnClickListener(v -> {
+				Log.i(TAG, "tab: " + window.getName() + " close the connection list (" + tool() + ")");
+				window.closePage("its tab's close control");
+			});
+			view.addView(close, new LinearLayout.LayoutParams(dp(CLOSE_DP), dp(CLOSE_DP)));
+			view.setOnTouchListener((v, ev) -> {
+				noteTool(ev);
+				return false;
+			});
+			view.setOnClickListener(v -> Log.i(TAG, "tab: " + window.getName() +
+			                                            " the connection list (" + tool() +
+			                                            "): already shown"));
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+				view.setTooltipText(activity.getString(R.string.captantan_tab_page));
+			view.setContentDescription(activity.getString(R.string.captantan_tab_page));
+			restyle();
+		}
+
+		void layOut(int width)
+		{
+			background.setDivider(false);
+			final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)view.getLayoutParams();
+			if (lp != null && lp.width == width)
+				return;
+			view.setLayoutParams(
+			    new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT));
+		}
+
+		void restyle()
+		{
+			background.setStyle(true, shownTabColor(),
+			                    MaterialColors.getColor(
+			                        view, com.google.android.material.R.attr.colorOutlineVariant));
+			final int on = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface);
+			title.setTextColor(on);
+			icon.setImageTintList(ColorStateList.valueOf(on));
+			close.setIconTint(ColorStateList.valueOf(MaterialColors.getColor(
+			    view, com.google.android.material.R.attr.colorOnSurfaceVariant)));
 		}
 	}
 

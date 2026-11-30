@@ -1112,6 +1112,10 @@ public final class SessionBar
 	 */
 	public boolean lightSystemBars()
 	{
+		// Package 8.1: over the connection list (the page), the bars lie on its page tone.
+		if (window.isPageShown())
+			return ColorUtils.calculateLuminance(ConnectionRows.pageColor(
+			           activity.findViewById(android.R.id.content))) > 0.5;
 		return bar != null && docked() && ColorUtils.calculateLuminance(barColor()) > 0.5;
 	}
 

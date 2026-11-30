@@ -23,12 +23,18 @@
         android:resizeableActivity="true">
 
         <!-- Main activity -->
+        <!-- captantan fork: the connection list is the session window's page (roadmap 8.1):
+             HomeActivity only forwards to a session window (captantan/HomeSessions.forward). It
+             has the session window's task affinity, so the launcher icon opens in the session
+             window's task (one window, no second one opening and closing), and a theme that draws
+             nothing (it finishes in onCreate). Was theme Theme.Main and the app's affinity. -->
         <activity
             android:exported="true"
             android:name="com.freerdp.freerdpcore.presentation.HomeActivity"
             android:alwaysRetainTaskState="true"
             android:label="@string/app_title"
-            android:theme="@style/Theme.Main"
+            android:taskAffinity="com.freerdp.session"
+            android:theme="@style/Theme.Captantan.Forward"
             android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|screenLayout">
 
             <intent-filter android:label="@string/app_title">
@@ -124,6 +130,24 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- captantan fork: sends again a new-window launch that reached a session window (roadmap
+             8.1, captantan/NewWindowActivity.java); no UI, finishes at once -->
+        <activity
+            android:name="com.freerdp.freerdpcore.captantan.NewWindowActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- captantan fork: "Close all sessions?" after the last session window closed (roadmap 8.1,
+             captantan/ClosePrompts.java); a dialog with no window behind it -->
+        <activity
+            android:name="com.freerdp.freerdpcore.captantan.ClosePromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Captantan.Prompt" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

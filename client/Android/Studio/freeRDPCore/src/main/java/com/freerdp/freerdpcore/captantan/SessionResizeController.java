@@ -156,6 +156,20 @@ public final class SessionResizeController implements DisplayControl.Listener
 	private Runnable pendingConnect;
 	private SessionHost pendingSession;
 	private long pendingSince;
+	/**
+	 * Package 8.1: the connection list (the page) has just closed, and the window's system bars
+	 * change with it (the page shows them, a session may hide them): the next insets pass gives
+	 * the session's viewport. A connect waits for it, at most {@link #CAPTION_WAIT_MS}.
+	 */
+	private boolean insetsExpected;
+	private long insetsExpectedAt;
+	private String insetsExpectedWhy;
+	private boolean waitingForInsets;
+	private final Runnable insetsTimeout = () -> {
+		waitingForInsets = false;
+		insetsExpected = false;
+		proceedConnect("no insets pass " + CAPTION_WAIT_MS + " ms after " + insetsExpectedWhy);
+	};
 	/** The size and density the first size of the connect was taken at (prepareConnect). */
 	private int firstWidth;
 	private int firstHeight;
@@ -199,6 +213,21 @@ public final class SessionResizeController implements DisplayControl.Listener
 	 */
 	public void setSystemInsets(int left, int top, int right, int bottom)
 	{
+		// Package 8.1: the insets pass a connect from the page waits for (posted: this runs in
+		// the insets pass, and the viewport is made from these right below).
+		if (insetsExpected)
+		{
+			insetsExpected = false;
+			if (waitingForInsets)
+			{
+				waitingForInsets = false;
+				handler.removeCallbacks(insetsTimeout);
+				final long ms = SystemClock.uptimeMillis() - insetsExpectedAt;
+				handler.post(() -> proceedConnect("insets " + left + "/" + top + "/" + right + "/" +
+				                                  bottom + " arrived " + ms + " ms after " +
+				                                  insetsExpectedWhy));
+			}
+		}
 		final int[] now = { left, top, right, bottom };
 		if (systemInsets != null && java.util.Arrays.equals(systemInsets, now))
 			return;
@@ -424,15 +453,48 @@ public final class SessionResizeController implements DisplayControl.Listener
 			finishConnect(null);
 			return;
 		}
+		// Package 8.1: a connect from the page waits for the insets of the window without it.
+		if (insetsExpected && SystemClock.uptimeMillis() - insetsExpectedAt < 1000)
+		{
+			waitingForInsets = true;
+			Log.i(TAG, "connect " + session + " waits for the insets of " + windowName + " (" +
+			               insetsExpectedWhy + "; viewport now " + getViewportWidth() + "x" +
+			               getViewportHeight() + ", at most " + CAPTION_WAIT_MS + " ms)");
+			handler.postDelayed(insetsTimeout, CAPTION_WAIT_MS);
+			return;
+		}
+		proceedConnect(null);
+	}
+
+	/**
+	 * Package 8.1: expect the window's insets to change (the page has closed, the system bars
+	 * follow the settings again): a connect waits for them, and a bound session is asked for the
+	 * viewport after the usual settle wait, not at once, so it is resized once to the final size.
+	 */
+	void expectInsets(String why)
+	{
+		insetsExpected = true;
+		insetsExpectedAt = SystemClock.uptimeMillis();
+		insetsExpectedWhy = why;
+		restartWait();
+	}
+
+	/** The rest of {@link #connectWhenSized}, once the insets it waited for are there. */
+	private void proceedConnect(String insetsWhy)
+	{
+		final SessionHost session = pendingSession;
+		if (pendingConnect == null || session == null)
+			return;
 		if (!SessionLauncher.isDesktopWindowing(activity))
 		{
-			finishConnect("not a desktop window");
+			finishConnect("not a desktop window" + (insetsWhy != null ? ", " + insetsWhy : ""));
 			return;
 		}
 		final int caption = captionTop();
 		if (caption > 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
 		{
-			finishConnect("a desktop window, caption bar " + caption + " px already in the insets");
+			finishConnect("a desktop window, caption bar " + caption + " px already in the insets" +
+			              (insetsWhy != null ? ", " + insetsWhy : ""));
 			return;
 		}
 		Log.i(TAG, "connect " + session + " waits for the caption bar of desktop window " +
@@ -449,6 +511,8 @@ public final class SessionResizeController implements DisplayControl.Listener
 		pendingConnect = null;
 		pendingSession = null;
 		handler.removeCallbacks(captionTimeout);
+		handler.removeCallbacks(insetsTimeout);
+		waitingForInsets = false;
 		if (connect == null)
 			return;
 		final BookmarkBase bookmark = (session != null) ? session.getBookmark() : null;

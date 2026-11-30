@@ -51,6 +51,9 @@ final class SessionNotifications
 
 	private static final String TAG_WAITING = "captantan.waiting";
 	private static final String TAG_ENDED = "captantan.ended";
+	private static final String TAG_CLOSE_ALL = "captantan.close_all";
+	/** How long "Close all sessions?" stays in the shade unanswered (package 8.1). */
+	private static final long CLOSE_ALL_TIMEOUT_MS = 10 * 60 * 1000;
 
 	// PendingIntent request codes: a kind in the low bits, the session's number above them.
 	private static final int PI_OPEN = 0;
@@ -341,6 +344,34 @@ final class SessionNotifications
 		        .setContentIntent(open(context, host, PI_ALERT_OPEN))
 		        .setCategory(NotificationCompat.CATEGORY_ERROR);
 		post(context, TAG_ENDED, host.getId(), b);
+	}
+
+	/**
+	 * Package 8.1: the last session window closed while sessions run and the system did not let
+	 * the app open its "Close all sessions?" dialog: the question as an alert, "Disconnect all".
+	 */
+	static boolean postCloseAll(Context context, List<SessionHost> running, String names)
+	{
+		if (!canNotify(context, CHANNEL_EVENTS))
+			return false;
+		final String text = context.getResources().getQuantityString(
+		    R.plurals.captantan_close_all_message, running.size(), names);
+		final NotificationCompat.Builder b =
+		    alert(context)
+		        .setContentTitle(context.getString(R.string.captantan_close_all_title))
+		        .setContentText(text)
+		        .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+		        .addAction(0, context.getString(R.string.captantan_action_disconnect_all),
+		                   disconnectAll(context))
+		        .setTimeoutAfter(CLOSE_ALL_TIMEOUT_MS)
+		        .setCategory(NotificationCompat.CATEGORY_STATUS);
+		post(context, TAG_CLOSE_ALL, 0, b);
+		return true;
+	}
+
+	static void cancelCloseAll(Context context)
+	{
+		NotificationManagerCompat.from(context).cancel(TAG_CLOSE_ALL, 0);
 	}
 
 	private static NotificationCompat.Builder alert(Context context)

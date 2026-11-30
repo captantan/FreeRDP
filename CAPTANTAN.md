@@ -418,7 +418,8 @@ is shown in at most one window.
   (its window to the front, or where the setting says). Per session: "Open in new window" (only for a
   session that no window shows; one that a window shows is reached by bringing that window to the front)
   and "Disconnect" (asks first). At the bottom: "Connection list" and "New connection" (the list with its
-  search field open, where a host name is typed for a quick connect). `SessionSwitcher.open(SessionWindow)`
+  search field open, where a host name is typed for a quick connect; since 8.1 both show the window's
+  own page, the list in that window). `SessionSwitcher.open(SessionWindow)`
   is the one public way to open it for a window (a key combination would use it with
   `SessionRegistry.getFocusedWindow()`; package 5.3, key combinations, was dropped by the owner on 2026-11-26);
   `openFromList(Activity)` opens it over the list.
@@ -459,8 +460,10 @@ is shown in at most one window.
   On a phone without desktop windowing, "Open in new window" opens a second task. On the Android 17
   foldable it was measured on (folded), the system honoured `LAUNCH_ADJACENT` and put the new window in
   split screen beside the one it was opened from; dragging the divider to an edge makes either full
-  screen, and each is its own entry in Recents. Back in either asks the 2.1 question as usual.
-- `freeRDPCore/.../captantan/HomeSessions.java` (new): the connection list. A row whose connection has a
+  screen, and each is its own entry in Recents. Back in either asks the 2.1 question as usual (since
+  8.1 Back shows the window's page, without a question).
+- `freeRDPCore/.../captantan/HomeSessions.java` (new): the connection list (since 8.1 the session
+  window's page, `ConnectionPage`; HomeActivity only forwards, `HomeSessions.forward`). A row whose connection has a
   live session is marked: its icon in the primary colour (error colour while it waits for an answer) and its
   second line "Connected · host" (or Connecting, Ending, waiting). While any session is live an extended
   floating action button at the bottom ("2 sessions", "A session needs your answer" in the error container
@@ -2365,7 +2368,7 @@ way to switch.
   session is a tab of at most one window, the one that showed it last (`take`, from `SessionWindow.show`):
   a new connection, a switch, an eject, a launch. A window that lets go of a session for another tab
   keeps it. A window that closes hands its tabs to the session window used (focused) last, or, with no
-  other window, to none; the next session window that opens as the only one takes every session that
+  other window, to none (since 8.1 only a window on the same display, else none); the next session window that opens as the only one takes every session that
   belongs to no window. So closing an ejected window with "Leave running" puts its session back as a
   tab of the remaining window, and Back "Leave running" on the only window and a later launch from the
   list give one window with all the sessions as tabs. Tabs are in the order the sessions started.
@@ -2417,10 +2420,12 @@ way to switch.
     error icon while it waits for an answer (certificate, login), a close control (asks, then
     disconnects), a tooltip with the state for the mouse. A tap or click shows it (`switchTo`, no
     reconnect); a long press or right click opens a menu: "Open in new window" (the eject; not for a
-    window's only tab) and "Disconnect" (asks). A session that ended with an error is not kept as a
+    window's only tab) and "Disconnect" (asks). Since 8.1 also "Move to window"; a tab can be dragged
+    to another window; a touchpad's or mouse's long press opens nothing (`TabDrag`). A session that ended with an error is not kept as a
     tab: the window shows the next tab and says so as upstream did (a toast), and a session that
     ended in no window is told as in 2.3.
-  - **"+"** opens the connection list with its search field, as the switcher's "New connection".
+  - **"+"** opens the connection list with its search field, as the switcher's "New connection" (since
+    8.1 the window's page, as a "New connection" tab).
   - The controls never take keyboard focus: a physical keyboard keeps typing into the session.
 - **One window by default.** "Open new connections" defaults to "In the session window (a new tab in a
   desktop window)" (`this_window`); the three stored values and what they do are unchanged. The
@@ -2451,13 +2456,13 @@ way to switch.
   - The role is fixed when the window is made and kept in its saved state.
 - **Back** in a desktop window with several tabs adds to the question that "Leave running" closes the
   window and the other sessions in its tabs keep running. "Disconnect" ends the shown session, and the
-  window shows its next tab.
+  window shows its next tab. (Since 8.1 Back in a session shows the page, without a question.)
 - **The connect that waits for the caption bar** (6.1 review): a second connect in the same window
   within the 300 ms wait no longer replaces the first: the waiting one goes first, at the size of now
   (`connect size ...; a desktop window, another connect started in it after N ms of waiting`).
 - **The system's "New window"** (`PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI`): still not declared. With
   tabs a second empty session window would have nothing to show either (a session window without a
-  session closes), "+" and the list make new tabs, and the eject makes a second window with a session in
+  session closes; since 8.1 it shows the page), "+" and the list make new tabs, and the eject makes a second window with a session in
   it. A window with only a tab strip and no session was not built.
 - **Stored state** (new, app-wide, in the app's default preferences; permanent once released):
 
@@ -2720,7 +2725,8 @@ between displays does to it, and what each display remembers.
   - **No display question in desktop windowing.** A tap on a connection opens it for the display the
     list is on (`SessionLauncher.launchFromList`, called first in upstream's
     `launchSessionWithDisplayPicker`). Outside desktop windowing upstream's question stays, its pick
-    now kept.
+    now kept. (Since 8.1 the list is a window's page: a tap goes through `launchFromPage`, with no
+    display question anywhere; another display is "Open on".)
   - **"Open on"** (`captantan/OpenOnMenu.java`, new): while a presentation display is attached, a
     connection's menu in the list has "Open on" after "Connect", with the main screen and each such
     display (the list's own marked "(this screen)"). It opens the connection as a tap would, for that
@@ -2744,9 +2750,11 @@ between displays does to it, and what each display remembers.
     front where it is.
   - The connection list opens on the display of the window that asks for it ("+" on the tab strip, the
     switcher's links, "Leave running"): Android moves the list's task to that display (seen both ways).
+    (Since 8.1 it is that window's page: nothing moves.)
   - A window of its own that a plain launch reaches becomes the session window of its display if that
     display has none (the 6.1b review's rule, now per display); a closed window's tabs go to the session
-    window used last on the same display first (`SessionTabs.closed`).
+    window used last on the same display first (`SessionTabs.closed`; since 8.1 only there, else to no
+    window).
 - **Built again for another density** (`SessionWindow.onConfigurationChanged`): when the density or the
   font scale changes without a recreation (a move between displays), the tab strip is made anew in the
   same place among the content's views (`SessionTabStrip.discard` and a new one), the session bar, the
@@ -2766,7 +2774,8 @@ between displays does to it, and what each display remembers.
   - `SessionTabs.closed` hands a closed window's tabs to a window on the same display first.
   - A window that the system destroys without closing it (recreated) keeps its tabs for the window that
     replaces it, which names them in its saved state (`com.freerdp.freerdpcore.captantan.window.tabs`); if
-    no window takes them back by the next turn of the UI thread, they are handed on as a closed window's.
+    no window takes them back by the next turn of the UI thread, they are handed on as a closed window's
+    (since 8.1 they wait in no window for the window that replaces it).
   - The role of a window of its own that a plain launch reaches follows what it has become (above).
   - The native statistics look up the H.264 decoder only once the GFX channel's mux exists
     (`captantan_stats_gfx_ready`, called from `android_freerdp.c` after upstream's
@@ -2858,7 +2867,8 @@ are read and written, and every function a screen had is still there. Material C
 1.14.0: it is the newest release (Google Maven, 2026-11-28), and the Views library is in maintenance
 mode since Google I/O 2026 (new work is in Compose).
 
-- **Connection list** (`HomeActivity`). `captantan/ConnectionList.java` (new), installed by the
+- **Connection list** (`HomeActivity`; since 8.1 a session window's page, built by `ConnectionPage`
+  in the same frame). `captantan/ConnectionList.java` (new), installed by the
   existing `HomeSessions.attach` hook, builds a frame around upstream's views
   (`res/layout/captantan_connection_list.xml`): upstream's RecyclerView is moved into it and the action
   bar is hidden.
@@ -3002,6 +3012,181 @@ page tone (`ConnectionRows.pageColor` / `elementColor`: light `colorSurfaceConta
 (`shapeCornerSizeLargeIncreased`) at a group's ends and small ones (`shapeCornerSizeExtraSmall`)
 between, 2 dp apart; at most 720 dp wide; menus through `MaterialMenu`.
 
+**Connection list as the new-tab page** (package 8.1)
+
+The connection list is no longer a screen of its own: it is what a session window shows when it shows
+no session, the owner's "new tab" page. In the owner's words, it is the first launch, Back on the phone,
+and a new connection on the desktop. HomeActivity only forwards.
+
+- **What was agreed with the owner** (before the first build and in the device runs):
+  - **The page.** A window shows the list when the app is opened, after Back in a session (the session
+    goes on, as a tab of the window), on "+" in a desktop window's tab strip, from the switcher's
+    "Connection list" and "New connection", and when its shown session ends with no other tab to show.
+    A window no longer closes because it has nothing to show.
+  - **Back in a session** shows the page, with no question (2.1's "Leave running" or "Disconnect" is
+    gone). **Back on the page:** an open search closes first; in a desktop window with tabs the page
+    closes, back to the tab shown before; otherwise the window closes, and if sessions would go on it
+    asks first: "Leave running", "Disconnect" ("Disconnect all" for the last window) or "Cancel" (the
+    owner liked the old dialog and kept it). With nothing running, upstream's "ask on exit" setting
+    decides, as on upstream's list.
+  - **"Open new connections":** `this_window` opens the connection in the page's own tab;
+    `new_window` (and `desktop`) opens a new window, and the page's window goes back to the tab it
+    showed, or closes if the page was all it had. The stored keys and values are unchanged.
+  - **"+"** in the tab strip is a "New connection" tab after the session tabs, shown while the page is
+    (`captantan_tab_page`); its × closes the page (back to the tab before, or the window closes).
+  - **A closed window's sessions** (the 6.2 open points): its tabs go to the session window used last on
+    the **same display**; with none there they belong to no window (under "Running" on every page and
+    in the switcher) until a session window opens alone on its display and takes them. A recreated
+    window's tabs wait for the window that replaces it. A notification for a session shown on another
+    display brings that window to the front.
+  - **Closing a window while sessions run** (after the first run: "I could see myself missing that and
+    being like, wait why is it still connected? Also, when I close the last window, I was expecting the
+    app to be closed"):
+    - Outside desktop windowing, a window the system closed (Recents, the caption's ×) whose sessions
+      went on to another window: that window asks "Keep" or "Disconnect"; to no window: "Leave running"
+      or "Disconnect".
+    - **In desktop windowing nothing is asked** (the owner, after the fourth build: "it feels too
+      much"): the sessions are tabs of the window that takes them.
+    - **The last window:** "Close all sessions?" ("Leave running" or "Disconnect all"), on both devices.
+  - **"Open in new window"** always makes a new window, and a tab's menu has **"Move to window: <what
+    it shows>"** for each other session window (the owner's matrix run: the second eject went into the
+    existing window, and there was no way to pick a window).
+  - **Dragging a tab** as in a browser (the owner, after the fourth build): onto another session window
+    it moves there; off the tab strip in its own window, or where no window of the app is, it opens in a
+    new window (not a window's only tab); back onto its own strip, nothing.
+- **What was built:**
+  - `captantan/ConnectionPage.java` (new): upstream's list, as HomeActivity built it (`home.xml`,
+    `HomeViewModel`, `BookmarkListAdapter`), in 7.2b's Material frame (`ConnectionList`), laid over the
+    session's views in the session activity's content, below the tab strip. It does what
+    HomeActivity's code did: a tap opens the connection (`SessionWindow.openFromPage`), delete through
+    the view model (the menu asks first, 7.2b), share writes an .rdp file, the top bar's Settings, Help
+    and About open over the page in the window's task. While it is shown nothing is bound: the session
+    view, key capture, the session bar, the touch pointer and the statistics have nothing; the page
+    takes every touch and the keyboard focus. A page is built again for a theme or density change.
+  - `SessionWindow` (ours): `showPage`, `hidePage`, `closePage`, `closeWindow`, `openFromPage`,
+    `EXTRA_PAGE` and `EXTRA_PAGE_SEARCH` (a launch that shows the page in the window it reaches), the
+    page in the saved state, Back as above, a session that ends shows the page (with upstream's toast),
+    `otherWindows`, `describeForMenu`, `moveTab`, `tabStripUnder`.
+  - `SessionLauncher` (ours): `launchFromPage` (a tap on the page: a window that shows the session
+    comes to the front, on another display the session comes here; a tab of this window is shown; else
+    the setting decides); `showConnectionList` shows the asking window's own page, or the page of the
+    display's session window, or a new one; `startNewWindow` (below).
+  - `HomeSessions.forward` (ours) is the hook at the top of HomeActivity's `onCreate`: the launcher
+    icon, an .rdp file or an rdp: link go to a session window, which shows its page (for a file, with
+    upstream's editor over it, which imports it); HomeActivity then finishes before drawing anything.
+    HomeActivity has the session window's task affinity, so the launcher icon opens in the session
+    window's task: one window, nothing opening and closing (`entry: the launcher icon ...`).
+    `HomeSessions.attach` stays for upstream's screen, unreached.
+  - `SessionResizeController` (ours): a connect from the page waits for the insets of the window
+    without the page (the page shows the system bars; a session may hide them), at most 300 ms, so the
+    remote desktop is sized once (`connect ... waits for the insets of w<n> (the connection list
+    closed ...)`; they arrived 12 to 31 ms after the list closed on both devices). `FullScreen` shows
+    the system bars over the page.
+  - `SessionTabs` (ours): the same-display rule and the tabs that wait in no window (above); `handOn`
+    returns the window that took the tabs, for the close questions.
+  - `SessionTabStrip` (ours): the page's tab, "Move to window" in the tab menu, the drag (below), no menu
+    on a touchpad's or mouse's long press.
+  - `captantan/ClosePrompts.java` (new): the close questions. Back on the page asks before closing
+    (`askBeforeClosing`). After the system closed a window (`SessionTabs.closed` calls `afterClose`), the
+    heir asks outside desktop windowing. "Close all sessions?" for the last window is asked while that
+    window **pauses** on its way out (a lifecycle observer, `windowFinishing`): from `onDestroy` Android's
+    background activity launch rules no longer let the app open anything. The question is
+    `ClosePromptActivity` (new), a dialog with no window behind it (`Theme.Captantan.Prompt`). If it has
+    not appeared within 2 s (a Recents swipe: the app is in the background already) and sessions still
+    run with no window, it is a heads-up notification with "Disconnect all"
+    (`SessionNotifications.postCloseAll`, tag `captantan.close_all`, gone after 10 minutes, when it is
+    answered, or when the keep-alive service stops).
+  - `captantan/NewWindowActivity.java` (new): a launch meant to make a new window carries its options and
+    a timestamp (`SessionLauncher.startNewWindow`: the eject, "Open in new window", `new_window`, the
+    page on another display). Android hands a singleTop launch to the top session window when two exist
+    in desktop windowing, despite `MULTIPLE_TASK` and `PREVIOUS_IS_TOP` (6.1b); the window that gets one
+    (`NewWindowActivity.misdelivered`: the timestamp is under 5 s old and made no window) keeps what it
+    shows and sends the launch again from this activity, which has no display and another component,
+    without `PREVIOUS_IS_TOP` (`launch: a new-window launch reached w<n> (... N ms after it was asked
+    for): sent again from a window of no session`, 32 ms on the tablet). A window's own base intent
+    coming back (Recents, a recreation) is older or made a window, and is not sent again.
+  - `captantan/TabDrag.java` (new): a tab pressed and moved past the touch slop is picked up with
+    `View.startDragAndDrop` (`DRAG_FLAG_GLOBAL_SAME_APPLICATION` on API 35 and later, `DRAG_FLAG_GLOBAL`
+    before; the shadow is the tab). The drag carries one private MIME type
+    (`application/vnd.dev.captantan.session-tab`) and no text; what is dragged is kept in the process,
+    since every window is in it. Each session window's decor view takes it (`TabDrag.install`) and is
+    outlined in the primary colour while the tab is over it. Let go: on another window, `moveTab`; in its
+    own window off the strip (`SessionTabStrip.isUnder`), or where no window of the app is (the drag ends
+    unhandled), `openInNewWindow`, except for a window's only tab; on its own strip, nothing. A
+    touchpad's or mouse's long press opens no menu (their menu is the right click, as a browser's tabs)
+    and does not buzz; a release without a move is the click. The touch screen's long press keeps the
+    menu.
+  - `captantan_strings.xml`: `captantan_tab_page`, `captantan_tab_page_close`, `captantan_close_all_title`,
+    `captantan_close_window_title`, `captantan_close_moved_title`, `captantan_close_keep`,
+    `captantan_tab_move_to`, and the plurals `captantan_close_all_message`,
+    `captantan_close_window_message`, `captantan_close_moved_message`,
+    `captantan_close_background_message`. `aFreeRDP/.../captantan_theme.xml`: `Theme.Captantan.Forward`
+    (draws nothing) and `Theme.Captantan.Prompt`.
+  - The compile check asserts the classes, the resources, the two activities in the manifest,
+    HomeActivity's forward, affinity and theme, the hooks (`ClosePrompts.afterClose(`,
+    `new TabDrag.Starter(`, `TabDrag.install(this)`), that no fork code starts HomeActivity, and the log
+    strings below.
+- **Upstream files edited** (each marked `captantan fork`), and how to merge them:
+
+  | File | Edit | At a merge |
+  |---|---|---|
+  | `presentation/HomeActivity.java` | `if (HomeSessions.forward(this)) return;` right after `super.onCreate` | keep at the top of `onCreate`; the rest of upstream's `onCreate` is not reached. A new start reason for HomeActivity (a new intent filter) needs a case in `forward` |
+  | `aFreeRDP/src/main/AndroidManifest.xml` | HomeActivity: `taskAffinity="com.freerdp.session"` (the session window's) and `theme="@style/Theme.Captantan.Forward"` (was `Theme.Main`); two new activities, `captantan.NewWindowActivity` and `captantan.ClosePromptActivity` | keep the affinity equal to SessionActivity's (the check asserts it); a new HomeActivity attribute upstream adds is fine |
+
+  Bypassed, not edited: upstream's `HomeActivity` list code and `home.xml` as a screen (the page
+  inflates `home.xml` itself and does its callbacks: a change upstream makes to the list's behaviour
+  must be followed in `ConnectionPage`); `SessionActivity`'s `onBackPressed` path for a session (the
+  window's Back runs first, as since 2.1).
+- **Log** (INFO):
+  - `captantan.session`: `page: w<n> shows the connection list (<why>; N session(s) live, N tab(s)
+    here, display N)`, `page: w<n> hides the connection list (s<n> takes the window)`, `page: w<n>'s tab
+    becomes s<n> (...)`, `page: w<n> opens <reference> (a tap|Enter|...)`, `page: ... closes the
+    connection list (...): the window closes, N session(s) live`; `entry: the launcher icon in a new
+    task N: ...`; `close: Back on w<n>'s connection list asks first (...)`, `close: w<n> closed with N
+    session(s) running; w<m> asks (...)` or `...; desktop windowing, nothing asked (...)`, `close:
+    w<n> is closing|closed, the last session window; N session(s) still running: asking whether to
+    close all (...)`, `close: "Close all sessions?" shown (...)`, `close: all: leave running|disconnect
+    ...`, `close: the "Close all sessions?" dialog did not appear within 2000 ms (...); asked in a
+    notification instead` (WARN); `launch: a new-window launch reached w<n> (...)`; `move: s<n> from
+    w<n> to w<m> (its tab's menu|its tab dragged there; display a -> display b)`; `drag: s<n> picked up
+    from w<n>'s tab strip (tool N, source 0x...)`, `drag: s<n> let go on w<m> (from w<n>)`, `... let
+    go in its own window, off the tab strip: a new window`, `... let go where no window of the app is:
+    a new window`, `... on w<n>'s own tab strip; it stays`, `...; the only tab of w<n>, it stays`.
+  - `captantan.bar`: `tab: w<n> long press of s<n> (touchpad ...): no menu (a move drags it, a release
+    clicks it)`; `tab: ... menu of ... (long press (touch ...)|right click)`.
+- **Tried and dropped:**
+  - "Close all sessions?" opened from the last window's `onDestroy`: Android did not let the app start
+    it from the background, and nothing appeared (second build). Now from `onPause` while finishing, with
+    the notification after.
+  - The "Keep" or "Disconnect" question in desktop windowing (second to fourth builds): too much there.
+  - The tab menu on a touchpad's long press: a one-finger press moves little at first, so the menu came
+    before the drag, and the drag needed a click with one finger and a move with a second (fifth build).
+  - A closed window's tabs going to a window on another display (6.1b and 6.2): they wait in no window.
+  - The new window placed where the tab is let go: the drag's end has no position outside the app's
+    windows, so a new window opens where "Open in new window" opens it (its bookmark's bounds).
+- **Device runs** (2026-11-29, six test builds; the phone, a foldable, API 37, and the tablet, API 37,
+  desktop windowing, touch, touchpad, mouse, pen and the external display over USB-C; the owner
+  operated both; Windows and GNOME hosts; tags `captantan.*` without `captantan.keys`; no warning or
+  error from the fork in any run but the expected ones below; the table is in the pull request):
+
+  | Build | Commit | What was run | Result |
+  |---|---|---|---|
+  | 1 (`a01d3b9d`) | `dd3d355ae` | phone and tablet: launcher icon, Back and return many times, the switcher's links, a second window, "+", the page tab's ×, `this_window` and `new_window`, the eject, a narrow compact window, closing a window | all as agreed; the remote desktop resized once after the page (insets 12 to 31 ms after it closed). The owner asked for the close questions |
+  | 2 (`2d6cf3dd`) | `24169146b` | the close questions | "Keep"/"Disconnect" liked; closing the only window left its session running: "Close all sessions?" from `onDestroy` never appeared |
+  | 3 (`3f1b6ae4`) | `f8714279a` | the close questions; then the owner's matrix | the tablet's × showed "Close all sessions?"; a Recents swipe on the phone gave the notification, its "Disconnect all" worked. Matrix: on the phone the page after Back, a notification tap, a session that ended to the page, the last one to an empty page; on the tablet two findings: a second "Open in new window" went into the existing window, and no way to move a tab to a chosen window |
+  | 4 (`743b70d2`) | `b865c3645` | the two findings | a third window opened (`a new-window launch reached w2 ... sent again`, 32 ms); "Move to window" moved a tab, and the window it emptied closed. The phone: "feels great". The owner asked to drop the question in desktop windowing and for dragging |
+  | 5 (`b3ba3ed0`) | `2d46f954f` | dragging tabs; closing a desktop window | drops onto another window moved the tab, off the strip opened a new window, the only tab stayed; nothing asked. On the touchpad the drag needed two fingers |
+  | 6 (`997a9957`) | `9cc7a2679` | the touchpad drag; the rest of the matrix | one-finger touchpad and mouse drags, the drop back on its own strip; the tablet outside desktop windowing (the page in a full window, a connection in it); the external display (the window moved across, the strip made anew for 160 dpi, "+" there, a tab dragged off to a new window there, drags between its windows and to a window on the tablet, "Open on" to it); resizing; the pen's drag scrolling; closing desktop windows (no question); the phone (build 5, same code there): Back, a notification tap, the last session ending to the page, light and dark on the page, the Recents swipe. Quick connect, the editor, share, delete and key capture: by the owner's word (they leave no `captantan.*` line) |
+
+  - **Seen, not changed:** after a Recents swipe, the launcher icon tapped 1.3 s later opened a window
+    before the 2 s check, so neither the dialog nor the notification came (by design: a window is
+    open). A desktop window closed while the window that took its tabs was minimised put them there
+    out of sight (the rule "nothing asked in desktop windowing"); the notification's "Disconnect all"
+    ended them.
+  - **Not run:** DeX; a second language (8.2, in parallel, has no strings of 8.1 yet); a theme change
+    while a session is shown on the phone; an .rdp file or rdp: link opened from another app (the
+    forward to the page and upstream's editor over it).
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -3118,7 +3303,7 @@ compile check runs on the merge.
    - Package 2.2 in upstream files: `SessionActivity.java` keeps `savedInstanceState` in the
      `SessionWindow` constructor and the `onSaveInstanceState` override (if upstream adds its own
      `onSaveInstanceState`, call `window.onSaveInstanceState` from it); `HomeActivity.java` keeps
-     `HomeSessions.attach` after the adapter is set, and `BookmarkListAdapter.java` keeps `HomeSessions.mark`
+     `HomeSessions.attach` after the adapter is set (unreached since 8.1, kept for upstream's screen), and `BookmarkListAdapter.java` keeps `HomeSessions.mark`
      at the end of `onBindViewHolder`. `HomeSessions` relies on the ids `recyclerViewBookmarks`,
      `bookmark_icon1`, `bookmark_text2` and `action_search`, on the list root being a `RelativeLayout`
      (home.xml), on upstream setting the row's icon and second line on every bind, and on the search field
@@ -3326,6 +3511,13 @@ compile check runs on the merge.
      `setSettingsChanged`: if upstream changes those, fix `ConnectionOptions.Draft`.
    - `HomeViewModel.java` (`deleteBookmark`): keep `ConnectionPrefs.forget`. If upstream adds another way
      to delete bookmarks, add the call there too.
+   - Package 8.1 in upstream files: `HomeActivity.java` keeps `HomeSessions.forward` right after
+     `super.onCreate` (the connection list is the session window's page, `ConnectionPage`, which inflates
+     `home.xml` and does upstream's list callbacks itself: follow a change upstream makes to the list's
+     behaviour there; a new start reason for HomeActivity needs a case in `forward`).
+     `aFreeRDP/src/main/AndroidManifest.xml`: HomeActivity keeps `taskAffinity="com.freerdp.session"`
+     (SessionActivity's; the compile check asserts both) and `Theme.Captantan.Forward`, and the
+     activities `captantan.NewWindowActivity` and `captantan.ClosePromptActivity` stay.
    - `aFreeRDP/src/main/AndroidManifest.xml` (package 2.3): keep the four `FOREGROUND_SERVICE*`
      permissions, the `SessionKeepAliveService` service with its types and subtype property, and
      `SessionOpenActivity`, and (package 5.2) `CAPTURE_KEYBOARD`. The compile check fails if the

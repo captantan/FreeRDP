@@ -147,7 +147,8 @@ public final class SessionSwitcher implements SessionRegistry.Listener
 		final View list = content.findViewById(R.id.captantan_switcher_list);
 		final View newConnection = content.findViewById(R.id.captantan_switcher_new);
 		// The connection list is where this sheet was opened from, or one tap away.
-		list.setVisibility(window != null ? View.VISIBLE : View.GONE);
+		// Package 8.1: in a session window both show its page (the list in this window).
+		list.setVisibility(window != null && !window.isPageShown() ? View.VISIBLE : View.GONE);
 		list.setOnClickListener(v -> {
 			dialog.dismiss();
 			SessionLauncher.showConnectionList(activity, false);

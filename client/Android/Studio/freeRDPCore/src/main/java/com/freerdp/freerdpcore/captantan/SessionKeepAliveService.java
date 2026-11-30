@@ -267,6 +267,8 @@ public final class SessionKeepAliveService extends Service
 			SessionRegistry.setKeptAlive(false);
 		}
 		foreground = false;
+		// Package 8.1: nothing runs any more, so "Close all sessions?" has no point.
+		SessionNotifications.cancelCloseAll(this);
 		Log.i(TAG, "service destroyed");
 		super.onDestroy();
 	}

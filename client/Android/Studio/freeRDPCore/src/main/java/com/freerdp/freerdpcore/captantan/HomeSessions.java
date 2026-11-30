@@ -7,6 +7,7 @@
 package com.freerdp.freerdpcore.captantan;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.content.res.ColorStateList;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -25,6 +26,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 
 import com.freerdp.freerdpcore.R;
+import com.freerdp.freerdpcore.domain.ConnectionReference;
+import com.freerdp.freerdpcore.presentation.BookmarkActivity;
 
 /**
  * What the connection list shows of live sessions (package 2.2), hooked into upstream's
@@ -53,7 +56,81 @@ public final class HomeSessions implements SessionRegistry.Listener, DefaultLife
 	private boolean searchPending;
 
 	/**
-	 * Hook at the end of HomeActivity.onCreate, after the list's adapter is set.
+	 * Package 8.1: hook at the top of HomeActivity.onCreate, right after upstream's
+	 * super.onCreate. The connection list is the session window's page now, so HomeActivity only
+	 * forwards what it is started for (the launcher icon, an .rdp file, an rdp: link) to a
+	 * session window, and finishes before it shows anything (its theme draws nothing). Always
+	 * true: upstream's onCreate returns at once.
+	 *
+	 * <ul>
+	 * <li>HomeActivity has the session window's task affinity (the app's manifest), so the
+	 * launcher icon opens in the session window's task: the window comes to the front as it was
+	 * left, and Android either does not start HomeActivity at all or starts it on top of the
+	 * window, where it finishes at once and nothing is delivered. A task the launcher made anew
+	 * (no session window yet) gets its session window here, showing the page.</li>
+	 * <li>An .rdp file or rdp: link: the page in a session window, and upstream's editor over it
+	 * with the file, as HomeActivity did (the editor imports it).</li>
+	 * </ul>
+	 */
+	public static boolean forward(AppCompatActivity home)
+	{
+		final Intent in = home.getIntent();
+		final Uri file = (in != null && Intent.ACTION_VIEW.equals(in.getAction())) ? in.getData()
+		                                                                             : null;
+		final String what = (file != null) ? "a file or link (" + file.getScheme() + ")"
+		                    : (in != null && in.hasCategory(Intent.CATEGORY_LAUNCHER))
+		                        ? "the launcher icon"
+		                        : "a launch of the connection list (action " +
+		                              (in != null ? in.getAction() : null) + ")";
+		SessionWindow here = null;
+		for (SessionWindow w : SessionTabs.getWindows())
+		{
+			if (w.getActivity().getTaskId() == home.getTaskId() && !w.getActivity().isFinishing())
+				here = w;
+		}
+		if (here != null)
+		{
+			android.util.Log.i(SessionRegistry.TAG,
+			                   "entry: " + what + " reached " + here.getName() + "'s task " +
+			                       home.getTaskId() + ": it shows what it showed (" +
+			                       (here.getHost() != null ? here.getHost().toString()
+			                                               : "the connection list") +
+			                       ")" + (file != null ? ", the editor opens over it" : ""));
+		}
+		else if (home.isTaskRoot())
+		{
+			// A task of its own, made for this launch: its session window, in it, on the page.
+			android.util.Log.i(SessionRegistry.TAG,
+			                   "entry: " + what + " in a new task " + home.getTaskId() +
+			                       ": a session window opens there on the connection list");
+			home.startActivity(SessionWindow.pageIntent(home, false));
+		}
+		else
+		{
+			// Started on top of another app's task (a file opened without a new task): the
+			// page in a session window of the app's own, as the app's own launches.
+			android.util.Log.i(SessionRegistry.TAG,
+			                   "entry: " + what + " from another app's task " + home.getTaskId() +
+			                       ": the connection list in a session window");
+			SessionLauncher.showConnectionList(home, false);
+		}
+		if (file != null)
+		{
+			// What upstream's onCreate does with it: the editor imports the file.
+			final Intent edit = new Intent(home, BookmarkActivity.class);
+			edit.putExtra(BookmarkActivity.PARAM_CONNECTION_REFERENCE,
+			              ConnectionReference.getFileReference(file.toString()));
+			home.startActivity(edit);
+		}
+		home.finish();
+		home.overridePendingTransition(0, 0);
+		return true;
+	}
+
+	/**
+	 * Hook at the end of HomeActivity.onCreate, after the list's adapter is set. Since package
+	 * 8.1 not reached ({@link #forward} returns first); kept so that upstream's screen works with
+	 * the fork's frame should the forward be taken out.
 	 *
 	 * @param root the activity's root layout (home.xml, a RelativeLayout)
 	 */
@@ -66,7 +143,27 @@ public final class HomeSessions implements SessionRegistry.Listener, DefaultLife
 	{
 		this.activity = activity;
 		this.list = root.findViewById(R.id.recyclerViewBookmarks);
-		this.frame = ConnectionList.install(activity, root);
+		this.frame = ConnectionList.install(activity, root, new ConnectionList.Host() {
+			@Override public boolean onMenuItem(MenuItem item)
+			{
+				return activity.onOptionsItemSelected(item);
+			}
+
+			@Override public void openSwitcher()
+			{
+				SessionSwitcher.openFromList(activity);
+			}
+
+			@Override public void quickConnect(String connectionReference, Runnable tapRow)
+			{
+				tapRow.run(); // upstream's tap on its "Connect to" row
+			}
+
+			@Override public boolean ownBack()
+			{
+				return true;
+			}
+		});
 
 		final boolean newConnection =
 		    activity.getIntent() != null &&

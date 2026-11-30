@@ -288,6 +288,34 @@
     <!-- Session tabs in a desktop window's caption bar (package 6.1b, captantan/SessionTabStrip) -->
     <string name="captantan_tab_close">Disconnect %1$s</string>
     <string name="captantan_tab_new">New connection</string>
+    <!-- Package 8.1: the tab of a window's connection list (the page), and its close control -->
+    <string name="captantan_tab_page">New connection</string>
+    <string name="captantan_tab_page_close">Close the connection list</string>
+    <!-- Closing a session window while sessions run (roadmap 8.1, captantan/ClosePrompts.java).
+         %1$s is the sessions' names, separated by commas. -->
+    <string name="captantan_close_all_title">Close all sessions?</string>
+    <plurals name="captantan_close_all_message">
+        <item quantity="one">%1$s is still running. Leave it running in the background, or disconnect it?</item>
+        <item quantity="other">%1$s are still running. Leave them running in the background, or disconnect them?</item>
+    </plurals>
+    <string name="captantan_close_window_title">Close this window?</string>
+    <plurals name="captantan_close_window_message">
+        <item quantity="one">%1$s is still running in this window. Leave it running, or disconnect it?</item>
+        <item quantity="other">%1$s are still running in this window. Leave them running, or disconnect them?</item>
+    </plurals>
+    <string name="captantan_close_moved_title">From the closed window</string>
+    <plurals name="captantan_close_moved_message">
+        <item quantity="one">%1$s moved to this window. Keep it here, or disconnect it?</item>
+        <item quantity="other">%1$s moved to this window. Keep them here, or disconnect them?</item>
+    </plurals>
+    <plurals name="captantan_close_background_message">
+        <item quantity="one">%1$s keeps running in the background. Leave it running, or disconnect it?</item>
+        <item quantity="other">%1$s keep running in the background. Leave them running, or disconnect them?</item>
+    </plurals>
+    <string name="captantan_close_keep">Keep</string>
+    <!-- A tab's menu (roadmap 8.1): %1$s is what the other window shows (a session's name, or
+         captantan_tab_page) -->
+    <string name="captantan_tab_move_to">Move to window: %1$s</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
     <string name="captantan_back_other_tabs">Leave running closes this window; the other sessions in its tabs keep running too.</string>
