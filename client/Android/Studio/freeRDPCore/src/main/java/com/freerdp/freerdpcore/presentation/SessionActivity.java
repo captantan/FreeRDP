@@ -337,7 +337,8 @@ public class SessionActivity extends AppCompatActivity
 		if (hasFocus)
 		{
 			hideSystemBars();
-			mClipboardManager.getPrimaryClipManually();
+			if (isClipboardEnabled())
+				mClipboardManager.getPrimaryClipManually();
 		}
 	}
 
@@ -930,14 +931,15 @@ public class SessionActivity extends AppCompatActivity
 
 	@Override public void OnRemoteClipboardChanged(String data)
 	{
-		Log.v(TAG, "OnRemoteClipboardChanged: " + data);
-		mClipboardManager.setClipboardData(data);
+		if (isClipboardEnabled())
+			mClipboardManager.setClipboardData(data);
 	}
 
 	@Override public void OnRemoteClipboardImageChanged(byte[] data)
 	{
 		Log.v(TAG, "OnRemoteClipboardImageChanged: " + data.length + " bytes");
-		mClipboardManager.setClipboardImage(data);
+		if (isClipboardEnabled())
+			mClipboardManager.setClipboardImage(data);
 	}
 
 	@Override public void OnPointerSet(int[] pixels, int width, int height, int hotX, int hotY)
@@ -1003,18 +1005,24 @@ public class SessionActivity extends AppCompatActivity
 		return inputManager != null && inputManager.onGenericMotionEvent(e);
 	}
 
+	private boolean isClipboardEnabled()
+	{
+		if (session == null || session.getBookmark() == null)
+			return false;
+		return session.getBookmark().getAdvancedSettings().getRedirectClipboard();
+	}
+
 	// ****************************************************************************
 	// ClipboardManagerProxy.OnClipboardChangedListener
 	@Override public void onClipboardChanged(String data)
 	{
-		Log.v(TAG, "onClipboardChanged: " + data);
-		if (session != null)
+		if (session != null && isClipboardEnabled())
 			LibFreeRDP.sendClipboardData(session.getInstance(), data);
 	}
 
 	@Override public void onClipboardImageChanged(byte[] data, String mimeType)
 	{
-		if (session != null && data != null)
+		if (session != null && data != null && isClipboardEnabled())
 			LibFreeRDP.sendClipboardImageData(session.getInstance(), data, mimeType);
 	}
 
@@ -1126,11 +1134,28 @@ public class SessionActivity extends AppCompatActivity
 	private final SessionWindow.Ports windowPorts = new SessionWindow.Ports() {
 		@Override public void setSession(SessionState state)
 		{
+			final boolean other = state != session;
 			session = state;
 			connectCancelledByUser = false;
 			backPressedTime = 0;
 			if (state == null)
 				pendingConnectBookmark = null;
+			if (other && state != null)
+				renewClipboard();
+		}
+
+		// Upstream's proxy (3.34.1) ignores a clip it wrote itself, which came from the session it
+		// showed. A window that now shows another session takes a new proxy, so that what the last
+		// session copied is sent to this one, as on every focus gain.
+		private void renewClipboard()
+		{
+			if (mClipboardManager == null || isDestroyed())
+				return;
+			mClipboardManager.removeClipboardboardChangedListener(SessionActivity.this);
+			mClipboardManager = ClipboardManagerProxy.getClipboardManager(SessionActivity.this);
+			mClipboardManager.addClipboardChangedListener(SessionActivity.this);
+			if (hasWindowFocus() && isClipboardEnabled())
+				mClipboardManager.getPrimaryClipManually();
 		}
 
 		@Override public SessionState getSession()

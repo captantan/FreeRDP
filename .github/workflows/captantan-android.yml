@@ -393,6 +393,16 @@ jobs:
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of system-key capture"
           done
           echo "system-key capture: controller, permission, window call, bar button, icons, switch, per-connection key and log strings present"
+          # Upstream 3.34.x: the local-network permission (Android 17 refuses connections to the
+          # local network from an app that targets API 37 without it) in the merged manifest and
+          # its runtime request, and the per-bookmark "Redirect Clipboard": its stored key, its
+          # .rdp file key and its string.
+          grep -qF '"android.permission.ACCESS_LOCAL_NETWORK"' "$RUNNER_TEMP/manifest-rel.txt" || fail "the merged manifest lacks the permission ACCESS_LOCAL_NETWORK"
+          for k in android.permission.ACCESS_LOCAL_NETWORK bookmark.redirect_clipboard redirectclipboard; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' (upstream 3.34.x)"
+          done
+          grep -qF 'string/settings_redirect_clipboard' "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource string/settings_redirect_clipboard"
+          echo "upstream 3.34.x: local-network permission and its request, per-bookmark clipboard setting present"
           # Window behaviour (roadmap 6.1): the remembered bounds and the state key they are stored
           # under (permanent once released), the session window's <layout> (default and minimum
           # size of a desktop window) in the merged manifest, the minimum size resources, the task
