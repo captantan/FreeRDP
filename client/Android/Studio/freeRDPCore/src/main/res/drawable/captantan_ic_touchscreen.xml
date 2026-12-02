@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: the touchscreen mode on the session bar's input mode button (roadmap 8.4): a
+     screen with two fingertips and the ring of a touch, the fingers going to the host. The
+     fork's own drawing, in the style of captantan_ic_touch_direct and captantan_ic_trackpad.
+     Always tinted by the view that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="?attr/colorOnSurface"
+        android:fillType="evenOdd"
+        android:pathData="M6,2h12a2,2 0 0 1 2,2v16a2,2 0 0 1 -2,2H6a2,2 0 0 1 -2,-2V4a2,2 0 0 1 2,-2z M6,4v16h12V4z" />
+    <path
+        android:fillColor="?attr/colorOnSurface"
+        android:pathData="M9.5,12.5a2,2 0 1 1 0,4a2,2 0 1 1 0,-4z M14.5,12.5a2,2 0 1 1 0,4a2,2 0 1 1 0,-4z" />
+    <path
+        android:strokeColor="?attr/colorOnSurface"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M8.46,9.46A5,5 0 0 1 15.54,9.46" />
+</vector>

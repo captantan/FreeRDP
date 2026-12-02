@@ -170,6 +170,8 @@
     <string name="captantan_touch_mode_direct">Tocco diretto</string>
     <string name="captantan_touch_mode_touch_pointer">Puntatore touch</string>
     <string name="captantan_touch_mode_trackpad">Touchpad</string>
+    <string name="captantan_touch_mode_touchscreen">Touchscreen</string>
+    <string name="captantan_touchscreen_fallback">Questa sessione non accetta l\'input touch: le dita funzionano come nel tocco diretto</string>
     <string name="captantan_bar_touch_mode">Modalità di input: %1$s</string>
     <string name="captantan_options_cat_touch">Input touch</string>
     <string name="captantan_touch_mode">Modalità di input</string>
@@ -180,11 +182,12 @@
     <string name="captantan_touch_drag">Trascinamento con un dito nel tocco diretto</string>
     <string name="captantan_touch_drag_scroll">Scorre, come su un touchscreen Windows</string>
     <string name="captantan_touch_drag_off">Non fa nulla (come in FreeRDP)</string>
-    <string name="captantan_touch_note">Tocco diretto: tocca per fare clic, tieni premuto un attimo e poi trascina per selezionare o spostare una finestra. Con lo zoom, il trascinamento con un dito sposta la vista. Touchpad: muovi un dito in un punto qualsiasi per spostare il puntatore. Tocca per fare clic, tocca con due dita per il clic destro, trascina con due dita per scorrere e avvicina o allontana le dita per lo zoom. Per trascinare o selezionare, tocca, poi tocca di nuovo e muovi. Un mouse e un touchpad fisico funzionano come sempre. Il pulsante della modalità di input nella barra della sessione cambia modalità durante una sessione. Penna: come penna, l\'host riceve la penna stessa, con pressione, inclinazione, pulsante laterale e gomma, e la usa come le proprie penne (host Windows; altrove la penna è un puntatore). Come puntatore, passarla sopra lo schermo sposta il puntatore del mouse, un tocco fa clic, un trascinamento rapido scorre, tenere premuto un attimo e poi trascinare seleziona, e un tocco con il pulsante laterale premuto è un clic destro.</string>
+    <string name="captantan_touch_note">Tocco diretto: tocca per fare clic, tieni premuto un attimo e poi trascina per selezionare o spostare una finestra. Con lo zoom, il trascinamento con un dito sposta la vista. Touchpad: muovi un dito in un punto qualsiasi per spostare il puntatore. Tocca per fare clic, tocca con due dita per il clic destro, trascina con due dita per scorrere e avvicina o allontana le dita per lo zoom. Per trascinare o selezionare, tocca, poi tocca di nuovo e muovi. Un mouse e un touchpad fisico funzionano come sempre. Touchscreen: ogni dito arriva all\'host come tocco e l\'host usa i propri gesti (tocco, scorrimento, zoom con due dita, tieni premuto per il clic destro); le dita non fanno zoom né spostano la vista. Un host che non accetta l\'input touch riceve il tocco diretto. Il pulsante della modalità di input nella barra della sessione cambia modalità durante una sessione. Penna: come penna, l\'host riceve la penna stessa, con pressione, inclinazione, pulsante laterale e gomma, e la usa come le proprie penne (host Windows; altrove la penna è un puntatore). Sempre una penna: lo stesso su ogni host, e un host che ignora le penne, come oggi GNOME, non riceve nulla dalla penna. Come puntatore, passarla sopra lo schermo sposta il puntatore del mouse, un tocco fa clic, un trascinamento rapido scorre, tenere premuto un attimo e poi trascinare seleziona, e un tocco con il pulsante laterale premuto è un clic destro.</string>
     <!-- Pen input -->
     <string name="captantan_pen_mode">Penna (stilo)</string>
     <string name="captantan_pen_mode_pen">Una penna, dove l\'host la accetta</string>
     <string name="captantan_pen_mode_scroll">Un puntatore: il trascinamento scorre</string>
+    <string name="captantan_pen_mode_always">Sempre una penna: un host che ignora le penne non riceve nulla</string>
     <!-- Session tabs in a desktop window's caption bar -->
     <string name="captantan_tab_close">Disconnetti %1$s</string>
     <string name="captantan_tab_new">Nuova connessione</string>

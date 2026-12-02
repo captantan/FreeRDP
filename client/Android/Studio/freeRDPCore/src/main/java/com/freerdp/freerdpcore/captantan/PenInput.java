@@ -37,9 +37,11 @@ import java.util.Locale;
  * (the barrel button) and the eraser end are sent through the [MS-RDPEI] input channel
  * (captantan_pen.c, which calls FreeRDP's own pen helper), in remote desktop pixels, so zoom and
  * pan stay right. The host then does with it what it does with a pen of its own. That is the case
- * when the connection asked for the channel ({@link #wantsChannel}), the host opened it, its
+ * when the host opened the channel (every connection asks for it, {@link #wantsChannel}), its
  * protocol version has pen events, and the host says it is Windows: other hosts were found to
- * open the channel, announce pen support and then drop every pen event.</li>
+ * open the channel, announce pen support and then drop every pen event. With the setting
+ * {@link Mode#ALWAYS} (package 8.4) the last condition is left out, so a future host that injects
+ * pens needs no new build; a host that drops them gets nothing from the pen.</li>
  * <li><b>A pointer that scrolls</b>, everywhere else and when the connection's setting says so:
  * hovering moves the remote mouse pointer and a tap clicks, as upstream has it; a quick drag
  * scrolls what is under the pen, as a finger does in direct touch ({@link DirectTouchDrag}, in
@@ -52,7 +54,8 @@ import java.util.Locale;
  * SessionView is not edited for it. A gesture or hover sent as a pen is consumed here; anything
  * else is passed on unchanged (the listener returns false) and takes the path it always took:
  * SessionView's own handlers, where {@link TrackpadInput}'s hook hands a stylus drag to
- * DirectTouchDrag. Fingers, mice and touchpads are never taken.
+ * DirectTouchDrag. Fingers, mice and touchpads are never taken here; a finger's event is offered
+ * to {@link TouchscreenInput} next (package 8.4), which takes it in the touchscreen mode.
  *
  * <p><b>Stylus handwriting.</b> From Android 13 the platform can start handwriting when a stylus
  * is dragged over a view that takes text, and then keeps the stroke from the view. On the tablet
@@ -84,8 +87,14 @@ public final class PenInput
 	{
 		/** A pen where the host takes one, else as {@link #SCROLL}. */
 		PEN("pen"),
-		/** A pointer whose drag scrolls, on every host. The input channel is not asked for. */
-		SCROLL("scroll");
+		/** A pointer whose drag scrolls, on every host. */
+		SCROLL("scroll"),
+		/**
+		 * A pen on every host that opened the input channel, whatever it says it is (package 8.4).
+		 * A host that ignores pen events (GNOME Remote Desktop, whose pen callback is a stub until
+		 * libei's stylus interface is used) then gets nothing from the pen.
+		 */
+		ALWAYS("always");
 
 		public static final Mode DEFAULT = PEN;
 
@@ -161,7 +170,8 @@ public final class PenInput
 
 	private final Runnable out = () -> leave("no longer seen");
 
-	PenInput(SessionWindow window, SessionView view, TrackpadInput trackpad)
+	PenInput(SessionWindow window, SessionView view, TrackpadInput trackpad,
+	         TouchscreenInput touchscreen)
 	{
 		this.window = window;
 		this.context = window.getActivity();
@@ -175,7 +185,8 @@ public final class PenInput
 		view.setOnTouchListener((v, ev) -> {
 			if (probe != null)
 				probe.see("view.touch", ev);
-			return onTouch(ev);
+			// the stylus first; then a finger, in the touchscreen mode (package 8.4)
+			return onTouch(ev) || touchscreen.onTouch(ev);
 		});
 		view.setOnHoverListener((v, ev) -> {
 			if (probe != null)
@@ -192,15 +203,21 @@ public final class PenInput
 	/**
 	 * True if a connection for this bookmark should load the input channel. From
 	 * LibFreeRDP.setConnectionInfo (one marked line).
+	 *
+	 * <p>Always, since package 8.4: the channel cannot be loaded into a running session, and the
+	 * touchscreen mode can be chosen from the session bar at any time, as can the pen's path. With
+	 * the channel loaded and nothing sent through it, fingers, a mouse and a touchpad behave as
+	 * without it (measured on the Windows host in the pen package's run). The host decides whether
+	 * it opens the channel.
 	 */
 	public static boolean wantsChannel(Context context, BookmarkBase bookmark)
 	{
 		final long id = (bookmark != null) ? bookmark.getId() : ConnectionPrefs.NO_BOOKMARK;
-		final Mode mode = ConnectionPrefs.load(context, id).getPenMode();
-		Log.i(TAG, "connect: bookmark " + id + ", pen mode " + mode.storedName() +
-		               (mode == Mode.PEN ? ": the input channel is asked for (/multitouch)"
-		                                 : ": the input channel is not asked for"));
-		return mode == Mode.PEN;
+		final ConnectionPrefs prefs = ConnectionPrefs.load(context, id);
+		Log.i(TAG, "connect: bookmark " + id + ", pen mode " + prefs.getPenMode().storedName() +
+		               ", touch mode " + prefs.getTouchMode().storedName() +
+		               ": the input channel is asked for (/multitouch)");
+		return true;
 	}
 
 	static boolean isStylus(MotionEvent ev)
@@ -257,7 +274,7 @@ public final class PenInput
 		boolean pen = false;
 		boolean settled = true;
 		String why;
-		if (mode != Mode.PEN)
+		if (mode == Mode.SCROLL)
 			why = "the connection's pen mode is " + mode.storedName();
 		else if (instance == 0)
 		{
@@ -280,12 +297,15 @@ public final class PenInput
 			}
 			else if ((state & STATE_PENS) == 0)
 				why = "the host's input channel has no pen events";
-			else if ((state & STATE_WINDOWS) == 0)
+			else if ((state & STATE_WINDOWS) == 0 && mode != Mode.ALWAYS)
 				why = "the host does not say it is Windows";
 			else
 			{
 				pen = true;
 				why = (state & STATE_MULTIPEN) != 0 ? "input channel, multipen" : "input channel";
+				if ((state & STATE_WINDOWS) == 0)
+					why += "; pen mode always, the host does not say it is Windows and may "
+					       + "ignore pen events";
 			}
 		}
 		if (settled)
@@ -601,7 +621,7 @@ public final class PenInput
 	}
 
 	// captantan_pen.c
-	private static native int nativeState(long instance);
+	static native int nativeState(long instance);
 
 	private static native boolean nativeDescribe(long instance);
 

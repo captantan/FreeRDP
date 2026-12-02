@@ -24,6 +24,10 @@
  *  - The helper keeps "pressed" and "hovering" per pen across a channel that closes (a
  *    reconnect); they are cleared when a new channel is first used.
  *
+ * Touch (package 8.4, captantan_touch.c) goes through the same channel: its events are of this
+ * file's event type (CAPTANTAN_INPUT_TOUCH) and are passed on, and it takes this file's lock
+ * (captantan_input_enter). When the channel closes, its contacts are cancelled first.
+ *
  * Log: tag captantan.pen, INFO, written here directly (not through WLog, so the lines do not
  * depend on the bookmark's debug level): the channel opened or closed, what the host offers, and
  * each pen registered. No line per pen event.
@@ -53,6 +57,7 @@
 
 #include "android_freerdp.h"
 #include "captantan_pen.h"
+#include "captantan_touch.h"
 
 #define TAG CLIENT_TAG("android.captantan.pen")
 
@@ -90,10 +95,11 @@ typedef enum
 #define CAPTANTAN_PEN_FLAG_ERASER 0x02 /* the eraser end, not the tip */
 #define CAPTANTAN_PEN_FLAG_TILT 0x04   /* tiltX and tiltY are valid */
 
+/* Starts as CAPTANTAN_INPUT_EVENT (captantan_pen.h) does. */
 typedef struct
 {
-	int type; /* EVENT_TYPE_CAPTANTAN_PEN; first, as in ANDROID_EVENT */
-	CAPTANTAN_PEN_ACTION action;
+	int type;   /* EVENT_TYPE_CAPTANTAN_PEN; first, as in ANDROID_EVENT */
+	int action; /* CAPTANTAN_PEN_ACTION */
 	INT32 x; /* remote desktop pixels */
 	INT32 y;
 	UINT32 pressure; /* 0 to PEN_MAX_PRESSURE */
@@ -120,6 +126,9 @@ typedef struct
 	BOOL toldTip;     /* "registered" has been logged */
 	BOOL toldEraser;
 	UINT32 failed; /* calls FreeRDP refused, since the last one logged */
+
+	/* Touch contacts (captantan_touch.c), under the lock. */
+	captantanTouch* touch;
 } captantanPen;
 
 static UINT32 captantan_pen_state(captantanPen* pen)
@@ -174,6 +183,8 @@ static void captantan_pen_on_channel_disconnected(void* context,
 		return;
 
 	EnterCriticalSection(&pen->lock);
+	/* fingers down on the host are lifted while the channel's interface is still there */
+	captantan_touch_channel_closing(afc->common.context.instance, pen->touch, afc->common.rdpei);
 	(void)InterlockedExchange(&pen->state, 0);
 	LeaveCriticalSection(&pen->lock);
 
@@ -573,6 +584,12 @@ BOOL captantan_pen_process_event(freerdp* inst, const ANDROID_EVENT* event)
 	if (!pen)
 		return TRUE;
 
+	if (((const CAPTANTAN_INPUT_EVENT*)event)->action == CAPTANTAN_INPUT_TOUCH)
+	{
+		captantan_touch_process_event(inst, pen->touch, event);
+		return TRUE;
+	}
+
 	const CAPTANTAN_PEN_EVENT* ev = (const CAPTANTAN_PEN_EVENT*)event;
 
 	switch (ev->action)
@@ -611,6 +628,13 @@ BOOL captantan_pen_new(freerdp* inst)
 	if (!pen)
 		return FALSE;
 
+	pen->touch = captantan_touch_new();
+	if (!pen->touch)
+	{
+		free(pen);
+		return FALSE;
+	}
+
 	InitializeCriticalSection(&pen->lock);
 	afc->captantanPen = pen;
 
@@ -643,7 +667,40 @@ void captantan_pen_free(freerdp* inst)
 
 	afc->captantanPen = nullptr;
 	DeleteCriticalSection(&pen->lock);
+	captantan_touch_free(pen->touch);
 	free(pen);
+}
+
+UINT32 captantan_input_state(freerdp* inst)
+{
+	captantanPen* pen = captantan_pen_get(inst);
+	return pen ? captantan_pen_state(pen) : 0;
+}
+
+BOOL captantan_input_enter(freerdp* inst, RdpeiClientContext** rdpei, BOOL* active, LONG* channel)
+{
+	WINPR_ASSERT(rdpei);
+	WINPR_ASSERT(active);
+	WINPR_ASSERT(channel);
+
+	captantanPen* pen = captantan_pen_get(inst);
+	if (!pen)
+		return FALSE;
+
+	androidContext* afc = (androidContext*)inst->context;
+	EnterCriticalSection(&pen->lock);
+	*channel = InterlockedCompareExchange(&pen->opened, 0, 0);
+	*rdpei = ((captantan_pen_state(pen) & CAPTANTAN_PEN_STATE_CHANNEL) != 0) ? afc->common.rdpei
+	                                                                          : nullptr;
+	*active = (freerdp_get_state(inst->context) == CONNECTION_STATE_ACTIVE);
+	return TRUE;
+}
+
+void captantan_input_leave(freerdp* inst)
+{
+	captantanPen* pen = captantan_pen_get(inst);
+	if (pen)
+		LeaveCriticalSection(&pen->lock);
 }
 
 /* The natives of com.freerdp.freerdpcore.captantan.PenInput. They are found by name: the library
@@ -698,7 +755,7 @@ JNIEXPORT jboolean JNICALL Java_com_freerdp_freerdpcore_captantan_PenInput_nativ
 		return JNI_FALSE;
 
 	const CAPTANTAN_PEN_EVENT event = {
-		.action = (CAPTANTAN_PEN_ACTION)action,
+		.action = action,
 		.x = (x < 0) ? 0 : x,
 		.y = (y < 0) ? 0 : y,
 		.pressure = (pressure < 0) ? 0

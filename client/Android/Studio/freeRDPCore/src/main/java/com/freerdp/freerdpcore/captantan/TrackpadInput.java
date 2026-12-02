@@ -409,9 +409,11 @@ public final class TrackpadInput
 				if (on)
 					view.invalidate();
 			}
+			// (in the touchscreen mode, a finger comes here only when it takes the direct touch
+			// path: TouchscreenInput's fallback)
 			final TouchModeSwitch modes = window.getTouchModes();
-			return directDrag.onTouch(
-			    ev, stylusGesture || (modes != null && modes.current() == TouchMode.DIRECT));
+			return directDrag.onTouch(ev, stylusGesture ||
+			                                  (modes != null && modes.fingersAsDirectTouch()));
 		}
 		if (state == State.IDLE && action != MotionEvent.ACTION_DOWN)
 			return false; // not a gesture this class took (begun before the mode changed)
