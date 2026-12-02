@@ -3349,11 +3349,11 @@ decided to have built here (the camera cut-out setting).
      10 inches or more (`LARGE_SCREEN_INCHES`; from its full size over its physical dpi, or over the
      density where the display reports no believable physical dpi) gets 1 x 100 / 160 per dpi
      (`AUTO_PERCENT_PER_DPI_LARGE`, one remote pixel at 100 % per dp); a smaller one keeps 3.3's
-     0.75 x 100 / 160. The tablet (280 dpi, about 12.5 in): 175 %. The phone, both screens (well
-     under 10 in, 390 dpi): 175 % as before. An external display at 160 dpi: 100 % as before. The
+     0.75 x 100 / 160. The tablet (280 dpi, measured 14.6 in): 175 %. The phone (390 dpi, 8.0 in
+     unfolded): 175 % as before. An external display at 160 dpi (18.4 in): 100 % as before. The
      stored value `auto` keeps its meaning (Automatic); only what it resolves to on a large screen
      changed, and a bookmark set to a fixed value is not touched. The editor's summary and the
-     bar's menu show the result; the connect log says `... dpi, a 12.5 in display: large for
+     bar's menu show the result; the connect log says `... dpi, a 14.6 in display: large for
      Automatic`.
   2. **Safe area or true full screen**: a setting, default keep clear, built here. Settings, User
      interface, **Camera cut-out** (`captantan_cutout`: `keep_clear`, the default, or
@@ -3425,8 +3425,9 @@ decided to have built here (the camera cut-out setting).
     drag still reaches the field (`drag: let go on a text field of w<n>, taken as a drop on the
     window`).
   - **"Close all sessions?" timing**: the dialog's log says how long Android took (`"Close all
-    sessions?" shown N ms after it was asked for`); `SHOWN_CHECK_MS` (2 s) is set from the run's
-    figures (see the results).
+    sessions?" shown N ms after it was asked for`); `SHOWN_CHECK_MS` stays 2 s: the run measured
+    34 ms where the dialog could open, and the one case past 2 s was a window swiped away in
+    Recents, where Android lets no dialog open and the notification is the answer.
   - From the old list, both reported fixed by 7.1 and confirmed: the tab strip holds the bar's
     buttons only from API 30 (`SessionTabStrip.mayHold`), and `CAPTANTAN.md` no longer cites a
     commit for the stroke build.
@@ -3447,7 +3448,40 @@ decided to have built here (the camera cut-out setting).
   Bypassed, not edited: upstream's `help_page/` and `de_help_page/` (Help opens the fork's page);
   `SessionActivity`'s `onSessionFailed`, `onSessionDisconnected` and its session listener
   callbacks (unreached since 2.1/8.1).
-- **Device run:** to come (results table below).
+- **Device run** (2026-12-01, test build of `777edddd0`, both devices on API 37, both hosts; the
+  `captantan.*` log saved during the run, `captantan.keys` left out at the owner's wish):
+
+  | Row | Device | Result |
+  |---|---|---|
+  | Daily path: open, connect to each host, Back, back to a session from the list, disconnect from the bar | phone, tablet | pass, unchanged from `.14` |
+  | Windows host: session bar docked, trackpad mode (move, tap, double tap) | phone | pass |
+  | Session bar overlay mode; the statistics panel's rows | phone | not run (skipped by the owner) |
+  | Remote scale Automatic (decision 1) | tablet, external display, phone | pass: 175 % at 280 dpi / 14.6 in, 100 % at 160 dpi / 18.4 in; the phone small (8.0 in), unchanged |
+  | 5.2's system keys on the Windows host (Windows key, Alt+Tab, Ctrl+Esc, Alt+F4, Meta+L, Esc held) | tablet | pass (the owner's word; no log by choice) |
+  | Touch scroll settings, both ways, direct touch and trackpad | phone | not run (skipped) |
+  | Pen on the Windows host: pressure, side button, tilt | tablet | pass (tilt seen in a browser-based test); no eraser on the pen |
+  | Pen on the GNOME host | tablet | as designed: the drag-scrolling pointer, so no tilt; the host's input channel says it takes pen events (open below) |
+  | Switcher with a physical keyboard only | tablet | pass (the owner's word; the rows chosen were the connection-list item, which logs no input type) |
+  | Reconnect after a network loss with the statistics panel open | phone | not run (skipped) |
+  | Camera cut-out, keep clear (decision 2) | phone, tablet | pass: the phone 0/160/0/0, the tablet 0/29/0/0 kept clear in full screen; the "whole screen" choice not switched on a device |
+  | "Close all sessions?" from the last window | tablet | pass: shown 34 ms after it was asked for; swiped away in Recents, the notification after 2 s, as designed |
+  | A closed window's tabs say so in the window that takes them (decision 5) | tablet | the owner reports two windows working; the log has no window closed while another was open, so the message itself is unconfirmed |
+  | Tab dragged out off its strip in its own window (decision 6) | tablet | pass: a new window from the drop point, moved inward to fit the display |
+  | Tab dropped on a text field | tablet | not run |
+  | Help in English and Italian (decision 3) | tablet | pass: the Italian page opened with the app in Italian |
+  | Launch of a deleted connection | phone | not run (skipped) |
+  | 6.2's "this window" launch on a display with only a window of its own; 7.2b's "launch not handed to" | tablet + external display | not run (the external display was attached, the rows were not done) |
+  | 8.1: an `.rdp` file and an `rdp:` link from another app; a theme change during a session; the vendor desktop mode | phone | not run (skipped) |
+  | 8.2: a device whose system language is Italian, no per-app language | either | not run (not asked of the owner's devices) |
+  | Folded phone screen | phone | not run (unfolded only) |
+
+  Nothing in the run needed a code change.
+- **Open after 8.3:**
+  - Real touch to the host (decision 4) and the pen as a pen on the GNOME host (asked by the owner
+    after the run, "because I am curious and why hold back"): both through the input channel; the
+    GNOME host answers `input protocol 3.0, features 0x1 (multipen), pen events yes, host system
+    Unix`. Packages of their own (8.4 for the pen).
+  - The rows marked not run above, for the next run that has the time.
 - **Cannot be run here** (hardware the owner does not have; nothing built for them): an RD
   Gateway, an API 29 device, a mirrored or a second external display. Out of scope: the app-store
   listing icon (another repository) and further languages.
