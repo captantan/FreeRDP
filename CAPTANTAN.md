@@ -3536,10 +3536,14 @@ decided to have built here (the camera cut-out setting).
     connect reaches `SessionActivity.connect(BookmarkBase)` (through `SessionLauncher` and
     `processIntent`), which asks before `SessionWindow.start` and `SessionHost.connect`. A launch from
     an `rdp:`/`freerdp:` URI or an `.rdp` file (`connect(Uri)`) does not ask, as upstream. The answer is
-    not checked: a refusal still connects, and Android 17 is expected to refuse the connection to an
-    address on the local network (what each answer does, on a host on the local network and on one
-    reached over the VPN, is in the device run below). The compile check asserts the permission in
-    the merged manifest and the request string in the dex.
+    not checked: a refusal still starts the connect. Measured on the phone (Android 17): Allow
+    connects; Deny, to a host reached through the VPN (Tailscale), still connects (the tunnel is not
+    the local network); Deny, to the same host by its address on the local network (VPN off), fails
+    after the 15 s connect timeout (`ERRCONNECT_CONNECT_FAILED` in `get_next_addrinfo`) and the window
+    says only that the connection failed. After the second Deny Android marks the permission "don't
+    ask again" (`USER_FIXED`) and the question is not shown any more; it comes back only from the
+    app's system settings. The compile check asserts the permission in the merged manifest and the
+    request string in the dex.
   - **Room migration 18 to 19** (`AppDatabase.java`): `ALTER TABLE 'bookmarks' ADD 'redirect_clipboard'
     INTEGER NOT NULL DEFAULT true`, the same form as 17 to 18, which the fork already shipped. Existing
     bookmarks keep everything and get the clipboard on (what they had). The fork has no schema change of
@@ -3582,6 +3586,27 @@ decided to have built here (the camera cut-out setting).
   `USE_VERSION_FROM_GIT_TAG` off (it was on at 3.33.1), so `libfreerdp` reports the hard-coded
   `3.34.1`, not the git tag. The Java loader's check (`^(\d+)\.(\d+)\.(\d+).*`) still passes; the About
   page shows the fork's version name with `(3.34.1)` after it.
+- **Device run** (2026-12-01, test build of `d6b2d83ed`, both devices on API 37; the log captured only
+  during the run, filtered to the app and with clipboard text dropped, then deleted):
+
+  | Row | Device | Result |
+  |---|---|---|
+  | Bookmarks after the update (migration 18 to 19) | phone, tablet | pass: the list and the bookmarks were there (the owner's word; bookmarks opened by ID in the log, no Room exception) |
+  | Local-network question, Allow / Deny (see above) | phone | pass: asked before the connect (`REQUEST_PERMISSIONS` right after `connect from w1`); results as above |
+  | Daily path: connect, Back to the list, back to the session, disconnect from the bar | phone, tablet | pass, one host (`detach ... (Back from s1)`, `attach ... (connected)`, `disconnect asked ... from the session bar`); the second host not run |
+  | Clipboard both ways, "Redirect Clipboard" on then off | tablet | pass (the owner's word; nothing logs clipboard content, by design) |
+  | Sound | tablet | pass (the owner's word; `Loaded aaudio backend for rdpsnd`) |
+  | Physical keyboard and system-key capture | tablet | pass (`key capture on`, lock keys sent with the first key) |
+  | Resize in a desktop window | tablet | pass: `request #3 ... SENT 2332x1364`, remote desktop `now 2332x1364 ... 255 ms after request #3` |
+  | Statistics panel, graphics row | tablet | pass: `gfx counters: found by name (63 indices)`, decoder MediaCodec |
+  | Copy in one session, paste after switching the same window to another (the `renewClipboard` follow-up) | either | not run |
+
+  The H.264 probe of 3.34.0 shows in the log as expected: each GFX channel start logs "MediaCodec
+  using ..." and "H.264 decoder subsystem: MediaCodec" twice (the probe's context, then the real one).
+- **Open after this merge:** a refused local-network permission gives only "connection failed" after
+  15 s (the fork could check `checkSelfPermission` when a connect fails to a local address and say
+  so; the owner decides); a launch from a URI or an `.rdp` file does not ask for the permission
+  (upstream's behaviour); the rows not run above.
 - **Upstream workflows:** no new workflow file; five changed (`emscripten`, `freebsd`, `macos`,
   `mingw`, `issue-autoclose`). `issue-autoclose.yml` ("Close inactive issues", daily) now also marks
   pull requests stale after 30 days and closes them 30 days later. At this merge the upstream
