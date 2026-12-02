@@ -3473,7 +3473,7 @@ decided to have built here (the camera cut-out setting).
   | "Close all sessions?" from the last window | tablet | pass: shown 34 ms after it was asked for; swiped away in Recents, the notification after 2 s, as designed |
   | A closed window's tabs say so in the window that takes them (decision 5) | tablet | the owner reports two windows working; the log has no window closed while another was open, so the message itself is unconfirmed |
   | Tab dragged out off its strip in its own window (decision 6) | tablet | pass: a new window from the drop point, moved inward to fit the display |
-  | Tab dropped on a text field | tablet | not run |
+  | Tab dropped on another window's search field (after the review's fix, test build of `570397102`) | tablet | pass: `let go on a text field of w1, taken as a drop on the window`, the tab moved |
   | Help in English and Italian (decision 3) | tablet | pass: the Italian page opened with the app in Italian |
   | Launch of a deleted connection | phone | not run (skipped) |
   | 6.2's "this window" launch on a display with only a window of its own; 7.2b's "launch not handed to" | tablet + external display | not run (the external display was attached, the rows were not done) |
@@ -3481,7 +3481,12 @@ decided to have built here (the camera cut-out setting).
   | 8.2: a device whose system language is Italian, no per-app language | either | not run (not asked of the owner's devices) |
   | Folded phone screen | phone | not run (unfolded only) |
 
-  Nothing in the run needed a code change.
+  One crash came out of the second round: a tab that could not be picked up (`drag: ... could
+  not be picked up`) left its press ripple animating after the drag shadow had been drawn from
+  it, and the tab's next draw threw `IllegalStateException: Target already set!` in
+  `RippleForeground`. `TabDrag.start` now ends the press and its ripple
+  (`jumpDrawablesToCurrentState`) before `startDragAndDrop` draws the shadow. Not seen again on a
+  device (it needs a drag that Android refuses).
 - **Open after 8.3:**
   - Real touch to the host (decision 4) and the pen as a pen on the GNOME host (asked by the owner
     after the run, "because I am curious and why hold back"): both through the input channel; the

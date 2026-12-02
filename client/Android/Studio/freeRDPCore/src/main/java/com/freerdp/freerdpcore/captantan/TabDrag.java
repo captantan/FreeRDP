@@ -191,6 +191,13 @@ final class TabDrag
 		// Package 8.3: before Android offers the drag to the views of the windows.
 		for (SessionWindow w : SessionTabs.getWindows())
 			guardTextFields(w, w.getActivity().getWindow().getDecorView());
+		// Package 8.3: the shadow is drawn from the tab view here; a press ripple still animating
+		// then has its animator bound to the shadow's drawing, and the tab's next draw crashed
+		// ("Target already set!" in RippleForeground, the owner's run, after a drag that could not
+		// be picked up). End the press and its ripple first.
+		view.cancelLongPress();
+		view.setPressed(false);
+		view.jumpDrawablesToCurrentState();
 		final boolean ok = view.startDragAndDrop(clip, new View.DragShadowBuilder(view), d, flags);
 		if (!ok)
 		{
