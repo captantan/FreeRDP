@@ -23,6 +23,8 @@ import com.freerdp.freerdpcore.captantan.NativeSessionThreads; // captantan fork
 import com.freerdp.freerdpcore.domain.BookmarkBase;
 import com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -454,7 +456,7 @@ public class LibFreeRDP
 		{
 			args.add("/load-balance-info:" + info);
 		}
-		args.add("/clipboard");
+		args.add(addFlag("clipboard", advanced.getRedirectClipboard()));
 		args.add("/disp");
 		// captantan fork: the input channel ([MS-RDPEI]), so that a pen can be sent as a pen
 		// (captantan/PenInput.java)
@@ -516,8 +518,8 @@ public class LibFreeRDP
 		}
 
 		args.add("/kbd:unicode:on");
-		// captantan fork: no /cert:ignore; certificates are checked (trust on first use, the prompts
-		// are in captantan/CertificatePrompt.java)
+		// captantan fork: no /cert:ignore (and no "Accept all certificates" setting); certificates are
+		// checked (trust on first use, the prompts are in captantan/CertificatePrompt.java)
 		args.add("/log-level:" + debug.getDebugLevel());
 		String[] arrayArgs = args.toArray(new String[0]);
 		return freerdp_parse_arguments(inst, arrayArgs);
@@ -578,8 +580,24 @@ public class LibFreeRDP
 				if (key.equals("drive") && value.equals("sdcard"))
 				{
 					// Special for sdcard redirect
-					String path = android.os.Environment.getExternalStorageDirectory().getPath();
+					final String path =
+					    android.os.Environment.getExternalStorageDirectory().getPath();
 					value = "sdcard," + path;
+				}
+				else if (key.equals("drive"))
+				{
+					final File fpath = android.os.Environment.getDataDirectory();
+					final File val = new File(value);
+					try
+					{
+						if ((val.compareTo(fpath) == 0) ||
+						    val.getCanonicalPath().contains(fpath.getCanonicalPath()))
+							return false;
+					}
+					catch (IOException e)
+					{
+						return false;
+					}
 				}
 
 				args.add("/" + key + ":" + value);
