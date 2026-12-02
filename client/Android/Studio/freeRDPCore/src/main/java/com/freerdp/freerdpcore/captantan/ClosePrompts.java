@@ -50,8 +50,14 @@ import java.util.List;
 final class ClosePrompts
 {
 	private static final String TAG = SessionRegistry.TAG;
-	/** How long the "Close all sessions?" dialog may take to appear before the log says so. */
+	/**
+	 * How long the "Close all sessions?" dialog may take to appear before it is asked in a
+	 * notification instead. 8.1 guessed 2 s; package 8.3 logs how long it took
+	 * ({@code close: "Close all sessions?" shown N ms after it was asked for}).
+	 */
 	private static final long SHOWN_CHECK_MS = 2000;
+	/** When "Close all sessions?" was last asked for (uptime ms), for its log. */
+	static long lastAsked;
 
 	/** The question shown in a window after another one closed, and the sessions it names. */
 	private static AlertDialog afterDialog;
@@ -190,6 +196,12 @@ final class ClosePrompts
 			               (asker == heir ? "they are tabs of " + asker.getName()
 			                              : "they are in no window") +
 			               "): " + moved);
+			// Package 8.3 (the owner's choice): the window that took them says so, without
+			// coming to the front; minimised, it says so when it is shown again.
+			if (asker == heir)
+				heir.say(heir.getActivity().getResources().getQuantityString(
+				             R.plurals.captantan_close_moved_here, moved.size(), names(moved)),
+				         moved.size() + " tab(s) from " + closed.getName());
 			return;
 		}
 		askInWindow(asker, closed, moved, asker == heir);
@@ -297,6 +309,7 @@ final class ClosePrompts
 		                       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
 		                                 Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
 		final long asked = SystemClock.uptimeMillis();
+		lastAsked = asked;
 		try
 		{
 			final ActivityOptions options = ActivityOptions.makeBasic();

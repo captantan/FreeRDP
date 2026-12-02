@@ -419,7 +419,7 @@ jobs:
           for c in SessionTabs SessionTabStrip; do
             grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
           done
-          for r in drawable/captantan_ic_close drawable/captantan_ic_add drawable/captantan_ic_attention string/captantan_tab_new string/captantan_tab_close string/captantan_back_other_tabs string/captantan_bar_settings_desktop; do
+          for r in drawable/captantan_ic_close drawable/captantan_ic_add drawable/captantan_ic_attention string/captantan_tab_new string/captantan_tab_close string/captantan_bar_settings_desktop; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           for k in setSystemGestureExclusionRects setSystemBarsAppearance getBoundingRects captantan_tab_window_bounds captantan_new_connection_default_moved 'tab strip ' 'tabs: ' 'tab: ' 'taken from the system' 'shows its tab ' 'another connect started in it' 'open new connections: ' 'its buttons are on the tab strip' '(tab strip, ' 'touchpad' 'compact: the shown one and the switcher' 'the title only, '; do
@@ -476,7 +476,7 @@ jobs:
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           if grep -qaF 'android:activity.launchDisplayId' "$RUNNER_TEMP/classes.dex.all"; then fail "the launch display is read under android:activity.launchDisplayId again, a key ActivityOptions never sets"; fi
-          for k in com.freerdp.freerdpcore.captantan.session_window com.freerdp.freerdpcore.captantan.take com.freerdp.freerdpcore.captantan.window.tabs 'displays: ' 'display added: ' 'display removed: ' 'display changed: ' 'list: shown on ' 'list asked for from ' 'display question not asked' 'open on display ' 'move: ' 'launch handed to ' 'a new session window' 'window role: ' 'takes back ' 'destroyed without closing' 'density changed in ' 'made anew for another density' 'display(s) remembered' 'none stored for display '; do
+          for k in com.freerdp.freerdpcore.captantan.session_window com.freerdp.freerdpcore.captantan.take com.freerdp.freerdpcore.captantan.window.tabs 'displays: ' 'display added: ' 'display removed: ' 'display changed: ' 'list asked for from ' 'display question not asked' 'open on display ' 'move: ' 'launch handed to ' 'a new session window' 'window role: ' 'takes back ' 'destroyed without closing' 'density changed in ' 'made anew for another density' 'display(s) remembered' 'none stored for display '; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of external displays (6.2)"
           done
           grep -qF -- 'gfx: channel ready' "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string 'gfx: channel ready' (the stats gate on the GFX mux, 6.2)"
@@ -496,7 +496,10 @@ jobs:
           SRC=freeRDPCore/src/main/java/com/freerdp/freerdpcore
           grep -qF 'captantan.ConnectionMenu.prepare(popup, anchor, refStr)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter no longer hands its row menu to captantan/ConnectionMenu"
           grep -qF 'captantan.ConnectionMenu.show(popup, anchor)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter shows its row menu itself again, not as captantan/MaterialMenu"
-          grep -qF 'captantan.HomeSessions.attach(this, binding.getRoot())' "$SRC/presentation/HomeActivity.java" || fail "HomeActivity no longer calls captantan/HomeSessions.attach (the list's frame)"
+          # (8.3: HomeActivity's second hook, HomeSessions.attach, unreached since 8.1, was removed: the
+          # page installs the frame; only the forward at the top of onCreate stays)
+          if grep -qF 'HomeSessions.attach' "$SRC/presentation/HomeActivity.java" freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/HomeSessions.java; then fail "HomeSessions.attach is back (unreached since 8.1, removed in 8.3)"; fi
+          grep -qF 'captantan.HomeSessions.mark(holder.itemView, refStr)' "$SRC/utils/BookmarkListAdapter.java" || fail "BookmarkListAdapter no longer marks live sessions (captantan/HomeSessions.mark)"
           for id in recyclerViewBookmarks bookmark_icon1 bookmark_icon2 bookmark_text1 bookmark_text2; do
             grep -rqF "@+id/$id" freeRDPCore/src/main/res/layout/home.xml freeRDPCore/src/main/res/layout/bookmark_list_item.xml || fail "upstream's list layouts lost the id $id that captantan/ConnectionList and ConnectionRows restyle"
           done
@@ -525,7 +528,9 @@ jobs:
           grep -qF 'captantan.ThemedPages.style(this, html)' "$SRC/presentation/AboutActivity.java" || fail "AboutActivity no longer styles its page with captantan/ThemedPages"
           grep -qF 'captantan.ThemedPages.attach(mWebView)' "$SRC/presentation/HelpActivity.java" || fail "HelpActivity no longer attaches captantan/ThemedPages"
           grep -qF 'import androidx.appcompat.app.AlertDialog; // captantan fork' "$SRC/presentation/SessionDialogs.java" || fail "SessionDialogs is back on android.app.AlertDialog"
-          if grep -q 'new AlertDialog.Builder' "$SRC/presentation/SessionDialogs.java"; then fail "SessionDialogs builds a dialog without MaterialAlertDialogBuilder"; fi
+          # (8.3: the certificate, credentials and experimental-feature dialogs there are upstream's
+          # lines again: SessionActivity's callbacks that showed them are never called since 2.1)
+          grep -qF 'progressDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity) /* captantan fork */' "$SRC/presentation/SessionDialogs.java" || fail "SessionDialogs' connecting dialog is no longer a MaterialAlertDialogBuilder"
           echo "settings, credentials dialog, themed pages, connecting dialog: classes, resources and hooks present"
           # Connection list as the new-tab page (roadmap 8.1): the session window's page, its tab
           # on the strip, the launch extras, HomeActivity's forward (its hook first in onCreate, the
@@ -552,7 +557,7 @@ jobs:
           for r in string/captantan_close_all_title string/captantan_close_window_title string/captantan_close_moved_title string/captantan_close_keep string/captantan_tab_move_to style/Theme.Captantan.Prompt; do
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
-          for k in 'close: ' "'s connection list asks first (" ', the last session window; ' 'did not appear within ' ' session(s) running; ' '"Close all sessions?" shown (' 'a new-window launch reached ' 'move: '; do
+          for k in 'close: ' "'s connection list asks first (" ', the last session window; ' 'did not appear within ' ' session(s) running; ' '"Close all sessions?" shown ' ' ms after it was asked for ' 'a new-window launch reached ' 'move: '; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the close questions (8.1)"
           done
           grep -qF 'captantan.ClosePromptActivity' aFreeRDP/src/main/AndroidManifest.xml || fail "the manifest lacks ClosePromptActivity"
@@ -580,6 +585,40 @@ jobs:
             grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
           done
           echo "translations: locale config in the manifest, Italian resources and About page present"
+          # Sweep of deferred items (roadmap 8.3): the fork's help page in English and Italian (the
+          # same structure in both) and HelpActivity's hook to it; the camera cut-out setting (its
+          # key and stored values are permanent) and its hook in upstream's insets code; a launch
+          # that cannot be opened keeps the window on its page; the dead 8.1 leftovers stay removed;
+          # and the log strings the 8.3 device run reads.
+          for f in assets/captantan_help_page/help.html assets/it_captantan_help_page/help.html; do
+            grep -qxF "$f" "$RUNNER_TEMP/release-files.txt" || fail "the APK lacks $f (the fork's help page)"
+          done
+          for tag in '<h2>' '<li>' '<b>'; do
+            en=$(grep -o "$tag" aFreeRDP/src/main/assets/captantan_help_page/help.html | wc -l)
+            it=$(grep -o "$tag" aFreeRDP/src/main/assets/it_captantan_help_page/help.html | wc -l)
+            [ "$en" = "$it" ] || fail "the help page has $en '$tag' in English and $it in Italian: translate the change into it_captantan_help_page/help.html"
+          done
+          grep -qF 'captantan.ThemedPages.openHelp(this, mWebView)' "$SRC/presentation/HelpActivity.java" || fail "HelpActivity no longer opens the fork's help page (upstream's describes its floating toolbar)"
+          grep -qF 'window.launchNotOpened()' "$SRC/presentation/SessionActivity.java" || fail "closeSessionActivity closes the window again for a launch it cannot open (8.3: the window stays on its page)"
+          grep -qF 'FullScreen.cutoutToKeepClear(this, windowInsets)' "$SRC/presentation/SessionActivity.java" || fail "upstream's insets code no longer keeps the session clear of the camera cut-out"
+          grep -qF 'android:key="@string/captantan_pref_key_cutout"' freeRDPCore/src/main/res/xml/settings_app_ui.xml || fail "Settings, User interface lacks the camera cut-out setting"
+          grep -qF '<string name="captantan_pref_key_cutout" translatable="false">captantan_cutout</string>' freeRDPCore/src/main/res/values/captantan_strings.xml || fail "the cut-out setting's key changed (permanent once released)"
+          grep -qF 'static final String PREF_CUTOUT = "captantan_cutout";' freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan/FullScreen.java || fail "FullScreen.PREF_CUTOUT no longer equals the setting's key"
+          awk '/name="captantan_cutout_values"/,/<\/string-array>/' freeRDPCore/src/main/res/values/captantan_strings.xml | grep -o '<item>[a-z_]*</item>' | tr -d '\n' | grep -qxF '<item>keep_clear</item><item>whole_screen</item>' || fail "the cut-out setting's stored values changed (permanent once released)"
+          for r in string/captantan_pref_key_cutout array/captantan_cutout_values string/captantan_launch_gone string/captantan_launch_not_opened plurals/captantan_close_moved_here; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          for k in captantan_cutout keep_clear whole_screen 'cut-out ' 'are still the connection list' ' not opened in ' 'say: ' 'switcher: ' ' chosen in ' 'window bounds at the drop point ' 'taken as a drop on the window' ' in display: ' 'help: '; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of the sweep (8.3)"
+          done
+          F=freeRDPCore/src/main/java/com/freerdp/freerdpcore/captantan
+          if grep -qE 'void (failed|disconnected)\(' "$F/SessionWindow.java"; then fail "SessionWindow.Ports.failed/disconnected are back (unreached since 8.1, removed in 8.3)"; fi
+          if grep -F '.getLocalState()' "$F/TabDrag.java" | grep -qvE '^[[:space:]]*(\*|//)'; then fail "TabDrag tells a tab's drag by the local state again: Android gives it only to the window that started the drag (8.3)"; fi
+          grep -qF 'view.jumpDrawablesToCurrentState();' "$F/TabDrag.java" || fail "TabDrag no longer ends the tab's press ripple before drawing the drag shadow (8.3: 'Target already set!' crash)"
+          grep -qF 'return isTab(e);' "$F/TabDrag.java" || fail "TabDrag's decor view no longer tells a tab's drag by isTab (current and the clip's type)"
+          if grep -qF 'void openFromList(' "$F/SessionSwitcher.java"; then fail "SessionSwitcher.openFromList is back (unreached since 8.1, removed in 8.3)"; fi
+          if grep -qE 'name="captantan_(back_message|back_other_tabs|sessions_running)"' freeRDPCore/src/main/res/values*/captantan_strings.xml; then fail "a string unused since 8.1 is back (removed in 8.3)"; fi
+          echo "sweep: help pages, cut-out setting, launch hook, removed leftovers and log strings present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- captantan fork: the app's help page (roadmap 8.3). The colours come from the app's theme
+     (captantan/ThemedPages); keep this page free of colours, pictures and host names. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Help</title>
+    <style>
+        body { max-width: 720px; margin: 0 auto; padding: 0 16px 24px; line-height: 1.45; }
+        h1 { font-size: 1.5em; }
+        h2 { font-size: 1.15em; margin-top: 1.6em; }
+        li { margin: 0.3em 0; }
+    </style>
+</head>
+<body>
+<h1>Help</h1>
+<p>RDP connects to remote computers (Windows, or a Linux desktop with GNOME Remote Desktop) and
+shows each one as a session. Sessions keep running when you leave them, until you disconnect
+them.</p>
+
+<h2>Connections</h2>
+<ul>
+    <li>The connection list is the page every window shows when it shows no session. Tap a
+        connection to connect to it, or tap it again later to go back to its session.</li>
+    <li><b>New connection</b> adds a computer. To connect once without saving it, search for
+        its host name and choose <b>Connect once</b>.</li>
+    <li>A connection's <b>⋮</b> menu: connect, edit, share (as an .rdp file) and delete. With an
+        external display attached, <b>Open on</b> chooses the screen.</li>
+    <li>While sessions run, <b>Running</b> at the top of the list shows them and opens the
+        session switcher.</li>
+    <li>Settings, User interface, <b>Open new connections</b> chooses whether a connection opens
+        in the window it was chosen in or in a new window.</li>
+</ul>
+
+<h2>In a session</h2>
+<ul>
+    <li><b>Back</b> leaves the session running and shows the connection list. In full screen,
+        Back first leaves full screen.</li>
+    <li>Back on the connection list closes the window. If sessions would keep running, it asks
+        first: leave them running in the background, or disconnect them.</li>
+    <li>While sessions run, a notification lists them, with buttons to disconnect them; tap it
+        to go back to them.</li>
+</ul>
+
+<h2>The session bar</h2>
+<p>Docked, the bar is a toolbar across the top and the remote desktop starts below it. As an
+overlay it floats over the remote desktop at the edge and opacity you choose. Its buttons, from
+the left:</p>
+<ul>
+    <li><b>Keyboard</b>: the on-screen keyboard with a bar of extra keys (Ctrl, Alt, the Windows
+        key, function keys).</li>
+    <li><b>Input mode</b>: direct touch, touch pointer or trackpad (see below).</li>
+    <li><b>System keys</b> (only with a physical keyboard): whether shortcuts such as Alt+Tab
+        and the Windows key go to the remote computer or stay with Android. Hold Esc to leave
+        the session window while they go to the remote computer.</li>
+    <li><b>Reset zoom</b>, <b>Connection statistics</b> and <b>Session bar settings</b> (mode,
+        edge, opacity, the remote scale, and whether a docked bar stays in full screen).</li>
+    <li><b>Sessions</b>: the session switcher, to go to another session, open one in a new window
+        or disconnect one.</li>
+    <li><b>Full screen</b> hides the system bars and the bar. Rest the mouse pointer at the
+        bar's edge to see it for a moment.</li>
+    <li><b>Disconnect</b> ends the session (it asks first).</li>
+</ul>
+
+<h2>Desktop windows and tabs</h2>
+<ul>
+    <li>In desktop windowing a window's sessions are tabs in its title bar, with the bar's
+        buttons beside them. <b>+</b> opens the connection list as a new tab.</li>
+    <li>Drag a tab onto another window to move it there, or off the tab bar to open it in a new
+        window where you let it go.</li>
+    <li>A tab's menu (long press, or a right click): open in a new window, move to another
+        window, or disconnect.</li>
+    <li>When you close a window, its sessions become tabs of the window you used last on that
+        screen, which says so. Closing the last window asks whether to close all sessions.</li>
+</ul>
+
+<h2>Touch and input</h2>
+<p><b>Direct touch</b> (the default): the remote pointer goes where you touch.</p>
+<ul>
+    <li>Tap: a click. Two-finger tap: a right click.</li>
+    <li>One-finger drag: scrolls what is under the finger (RDP options can turn this off). Hold
+        the finger still first, then drag: a mouse drag, to select or move things.</li>
+    <li>Two fingers: scroll, or pinch to zoom. Zoomed in, a drag moves the view.</li>
+</ul>
+<p><b>Trackpad</b>: the whole screen is a laptop's touchpad, and the pointer moves by your
+finger's movement.</p>
+<ul>
+    <li>Tap: a click; tap twice: a double click; tap, then touch again and move: drag.</li>
+    <li>Two-finger tap: a right click. Two fingers moving: scroll. Pinch: zoom.</li>
+</ul>
+<p><b>Touch pointer</b>: a pointer with its own buttons, which you move by dragging it.</p>
+<p>RDP options set the scrolling direction (natural or traditional) and the pointer's speed for
+each connection.</p>
+<ul>
+    <li><b>Pen</b>: on a Windows computer a pen draws with pressure, as a pen; the side button is
+        a right click. Elsewhere it is a pointer whose drag scrolls.</li>
+    <li><b>Mouse and touchpad</b>: they work as on a computer, including the right button and
+        the wheel.</li>
+    <li><b>Physical keyboard</b>: keys go to the remote computer as keys, by default in the remote
+        computer's keyboard layout.</li>
+</ul>
+
+<h2>Screen</h2>
+<ul>
+    <li>The remote desktop always takes the size of the window, also when you resize the window,
+        fold the phone or rotate it.</li>
+    <li><b>Remote scale</b> (RDP options, or the session bar settings) sets how large the remote
+        computer draws text and controls. Automatic follows the screen's density and size.</li>
+    <li>Settings, User interface, <b>Camera cut-out</b>: keep the remote desktop clear of the
+        camera, or use the whole screen under it.</li>
+</ul>
+</body>
+</html>

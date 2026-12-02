@@ -24,8 +24,7 @@
     <string name="captantan_cert_trust">Accetta</string>
     <string name="captantan_cert_trust_new">Accetta il nuovo</string>
     <string name="captantan_cert_once">Solo questa volta</string>
-    <!-- Back in a session window -->
-    <string name="captantan_back_message">Lasciare attiva questa sessione e tornare all\'elenco delle connessioni, oppure disconnetterla?</string>
+    <!-- Back in a session window, and the close questions -->
     <!-- Since 8.1 the button of prompts about one session or several: a form with no agreement -->
     <string name="captantan_back_leave">Lascia in background</string>
     <string name="captantan_back_disconnect">Disconnetti</string>
@@ -71,12 +70,12 @@
     <!-- Remote scale -->
     <string name="captantan_options_cat_display">Schermo</string>
     <string name="captantan_remote_scale">Scala remota</string>
-    <string name="captantan_remote_scale_note">La dimensione con cui il desktop remoto disegna testo e controlli. Automatica segue la densità dello schermo su cui si trova la finestra. Una modifica qui vale dalla prossima volta che la sessione viene mostrata; il pulsante della scala nella barra della sessione la applica subito. In entrambi i casi senza riconnessione, dove il server lo consente.</string>
+    <string name="captantan_remote_scale_note">La dimensione con cui il desktop remoto disegna testo e controlli. Automatica segue la densità e la dimensione dello schermo su cui si trova la finestra (uno schermo grande, tenuto più lontano, ha il testo più grande). Una modifica qui vale dalla prossima volta che la sessione viene mostrata; il pulsante della scala nella barra della sessione la applica subito. In entrambi i casi senza riconnessione, dove il server lo consente.</string>
     <string name="captantan_remote_scale_custom">Scala personalizzata (%)</string>
-    <!-- "Automatica (dalla densità dello schermo): 175% su questo schermo (390 dpi)" -->
+    <!-- "Automatica (dalla densità e dalla dimensione dello schermo): 175% su questo schermo (390 dpi)" -->
     <string name="captantan_remote_scale_auto_now">%1$s: %2$d%% su questo schermo (%3$d dpi)</string>
     <string-array name="captantan_remote_scale_entries">
-        <item>Automatica (dalla densità dello schermo)</item>
+        <item>Automatica (dalla densità e dalla dimensione dello schermo)</item>
         <item>100%</item>
         <item>125%</item>
         <item>150%</item>
@@ -111,12 +110,11 @@
     <string name="captantan_state_where">%1$s, %2$s</string>
     <!-- the connection list: "Connessa · host" -->
     <string name="captantan_mark_with_host">%1$s · %2$s</string>
-    <plurals name="captantan_sessions_running">
-        <item quantity="one">%d sessione</item>
-        <item quantity="many">%d sessioni</item>
-        <item quantity="other">%d sessioni</item>
-    </plurals>
     <string name="captantan_sessions_attention">Una sessione attende la tua risposta</string>
+    <!-- package 8.3: the camera cut-out (Settings, Interfaccia utente) -->
+    <string name="captantan_pref_cutout_title">Area della fotocamera</string>
+    <string name="captantan_cutout_keep_clear">Lascia libera l\'area della fotocamera</string>
+    <string name="captantan_cutout_whole_screen">Usa tutto lo schermo, anche sotto la fotocamera</string>
     <string name="captantan_pref_new_connection_title">Apri le nuove connessioni</string>
     <string name="captantan_new_connection_this_window">Nella finestra della sessione (una nuova scheda in una finestra desktop)</string>
     <string name="captantan_new_connection_new_window">In una nuova finestra</string>
@@ -220,11 +218,18 @@
         <item quantity="other">Le sessioni %1$s restano attive in background. Lasciarle attive o disconnetterle?</item>
     </plurals>
     <string name="captantan_close_keep">Tieni qui</string>
+    <!-- package 8.3, a snackbar: %1$s is a list of connection names, so "La sessione" / "Le sessioni" -->
+    <plurals name="captantan_close_moved_here">
+        <item quantity="one">La sessione %1$s è stata spostata qui da una finestra chiusa</item>
+        <item quantity="many">Le sessioni %1$s sono state spostate qui da una finestra chiusa</item>
+        <item quantity="other">Le sessioni %1$s sono state spostate qui da una finestra chiusa</item>
+    </plurals>
+    <string name="captantan_launch_gone">Questa connessione non esiste più</string>
+    <string name="captantan_launch_not_opened">Impossibile aprire questa connessione</string>
     <!-- a tab's menu (8.1): %1$s is what the other window shows (a session's name, or captantan_tab_page) -->
     <string name="captantan_tab_move_to">Sposta nella finestra: %1$s</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
-    <string name="captantan_back_other_tabs">\"Lascia in background\" chiude questa finestra; anche le altre sessioni nelle sue schede restano attive.</string>
     <!-- The connection statistics panel -->
     <string name="captantan_bar_stats">Statistiche della connessione</string>
     <string name="captantan_stats_close">Chiudi le statistiche</string>

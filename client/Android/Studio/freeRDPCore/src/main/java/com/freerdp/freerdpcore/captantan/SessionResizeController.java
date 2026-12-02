@@ -164,10 +164,18 @@ public final class SessionResizeController implements DisplayControl.Listener
 	private boolean insetsExpected;
 	private long insetsExpectedAt;
 	private String insetsExpectedWhy;
+	/**
+	 * Package 8.3: the page's insets when it closed, if the session hides a system bar the page
+	 * showed; a pass that still carries them is not the one waited for. Null: any pass is.
+	 */
+	private int[] insetsOfPage;
+	/** How long an expectation of insets lasts for a connect to take it up. */
+	private static final long INSETS_EXPECTED_MS = 1000;
 	private boolean waitingForInsets;
 	private final Runnable insetsTimeout = () -> {
 		waitingForInsets = false;
 		insetsExpected = false;
+		insetsOfPage = null;
 		proceedConnect("no insets pass " + CAPTION_WAIT_MS + " ms after " + insetsExpectedWhy);
 	};
 	/** The size and density the first size of the connect was taken at (prepareConnect). */
@@ -213,11 +221,29 @@ public final class SessionResizeController implements DisplayControl.Listener
 	 */
 	public void setSystemInsets(int left, int top, int right, int bottom)
 	{
-		// Package 8.1: the insets pass a connect from the page waits for (posted: this runs in
-		// the insets pass, and the viewport is made from these right below).
-		if (insetsExpected)
+		// Package 8.3: an expectation no connect is waiting on ends after the 1 s a connect takes
+		// it up within (connectWhenSized), so later passes with the page's values are not logged.
+		if (insetsExpected && !waitingForInsets &&
+		    SystemClock.uptimeMillis() - insetsExpectedAt >= INSETS_EXPECTED_MS)
 		{
 			insetsExpected = false;
+			insetsOfPage = null;
+		}
+		// Package 8.1: the insets pass a connect from the page waits for (posted: this runs in
+		// the insets pass, and the viewport is made from these right below).
+		if (insetsExpected && insetsOfPage != null &&
+		    java.util.Arrays.equals(insetsOfPage, new int[] { left, top, right, bottom }))
+		{
+			// Package 8.3: still the page's system bars; the session's come with a later pass.
+			Log.i(TAG, "insets " + left + "/" + top + "/" + right + "/" + bottom + " of " +
+			               windowName + " are still the connection list's " +
+			               (SystemClock.uptimeMillis() - insetsExpectedAt) + " ms after " +
+			               insetsExpectedWhy + "; waiting for the session's");
+		}
+		else if (insetsExpected)
+		{
+			insetsExpected = false;
+			insetsOfPage = null;
 			if (waitingForInsets)
 			{
 				waitingForInsets = false;
@@ -454,7 +480,7 @@ public final class SessionResizeController implements DisplayControl.Listener
 			return;
 		}
 		// Package 8.1: a connect from the page waits for the insets of the window without it.
-		if (insetsExpected && SystemClock.uptimeMillis() - insetsExpectedAt < 1000)
+		if (insetsExpected && SystemClock.uptimeMillis() - insetsExpectedAt < INSETS_EXPECTED_MS)
 		{
 			waitingForInsets = true;
 			Log.i(TAG, "connect " + session + " waits for the insets of " + windowName + " (" +
@@ -470,9 +496,12 @@ public final class SessionResizeController implements DisplayControl.Listener
 	 * Package 8.1: expect the window's insets to change (the page has closed, the system bars
 	 * follow the settings again): a connect waits for them, and a bound session is asked for the
 	 * viewport after the usual settle wait, not at once, so it is resized once to the final size.
+	 * Package 8.3: if {@code barsHide} (the session hides a system bar the page showed), a pass
+	 * whose insets are still the page's is not taken for them.
 	 */
-	void expectInsets(String why)
+	void expectInsets(String why, boolean barsHide)
 	{
+		insetsOfPage = (barsHide && systemInsets != null) ? systemInsets.clone() : null;
 		insetsExpected = true;
 		insetsExpectedAt = SystemClock.uptimeMillis();
 		insetsExpectedWhy = why;

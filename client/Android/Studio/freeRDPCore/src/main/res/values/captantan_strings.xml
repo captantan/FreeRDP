@@ -24,8 +24,7 @@
     <string name="captantan_cert_trust">Trust</string>
     <string name="captantan_cert_trust_new">Trust new</string>
     <string name="captantan_cert_once">Only this time</string>
-    <!-- Back in a session window (roadmap 2.1, captantan/SessionWindow.java) -->
-    <string name="captantan_back_message">Leave this session running and go to the connection list, or disconnect it?</string>
+    <!-- Back in a session window (roadmap 2.1; since 8.1 also the close questions, captantan/ClosePrompts.java) -->
     <string name="captantan_back_leave">Leave running</string>
     <string name="captantan_back_disconnect">Disconnect</string>
     <string name="captantan_back_capture_note">This session redirects the microphone or the camera. That stays on while the session runs, also when no window shows it.</string>
@@ -76,12 +75,12 @@
     <!-- Remote scale (roadmap 3.3, captantan/RemoteScale.java) -->
     <string name="captantan_options_cat_display">Display</string>
     <string name="captantan_remote_scale">Remote scale</string>
-    <string name="captantan_remote_scale_note">How large the remote desktop draws its text and controls. Automatic follows the density of the screen the window is on. A change here applies the next time the session is shown; the session bar\'s scale button applies one at once. Either way without a reconnect where the server allows it.</string>
+    <string name="captantan_remote_scale_note">How large the remote desktop draws its text and controls. Automatic follows the density and the size of the screen the window is on (a large screen, held further away, gets larger text). A change here applies the next time the session is shown; the session bar\'s scale button applies one at once. Either way without a reconnect where the server allows it.</string>
     <string name="captantan_remote_scale_custom">Custom scale (%)</string>
-    <!-- "Automatic (from the screen's density): 175 % on this screen (390 dpi)" -->
+    <!-- "Automatic (from the screen's density and size): 175 % on this screen (390 dpi)" -->
     <string name="captantan_remote_scale_auto_now">%1$s: %2$d %% on this screen (%3$d dpi)</string>
     <string-array name="captantan_remote_scale_entries">
-        <item>Automatic (from the screen\'s density)</item>
+        <item>Automatic (from the screen\'s density and size)</item>
         <item>100 %</item>
         <item>125 %</item>
         <item>150 %</item>
@@ -135,10 +134,6 @@
     <string name="captantan_state_where">%1$s, %2$s</string>
     <!-- the connection list: "Connected · host" -->
     <string name="captantan_mark_with_host">%1$s · %2$s</string>
-    <plurals name="captantan_sessions_running">
-        <item quantity="one">%d session</item>
-        <item quantity="other">%d sessions</item>
-    </plurals>
     <string name="captantan_sessions_attention">A session needs your answer</string>
     <string name="captantan_pref_new_connection_title">Open new connections</string>
     <!-- package 6.1b: "this_window" is the default and makes a tab in a desktop window -->
@@ -158,6 +153,23 @@
     </string-array>
     <!-- Must equal SessionLauncher.PREF_KEY. -->
     <string name="captantan_pref_key_new_connection_window" translatable="false">captantan_new_connection_window</string>
+    <!-- The camera cut-out (package 8.3, captantan/FullScreen.java): app-wide, Settings, User
+         interface. Where the remote desktop goes with the status bar hidden, or beside a cut-out
+         in landscape. -->
+    <string name="captantan_pref_cutout_title">Camera cut-out</string>
+    <string name="captantan_cutout_keep_clear">Keep the remote desktop clear of it</string>
+    <string name="captantan_cutout_whole_screen">Use the whole screen, also under it</string>
+    <string-array name="captantan_cutout_entries">
+        <item>@string/captantan_cutout_keep_clear</item>
+        <item>@string/captantan_cutout_whole_screen</item>
+    </string-array>
+    <!-- Stored values of FullScreen's setting, in the same order. Never change them. -->
+    <string-array name="captantan_cutout_values" translatable="false">
+        <item>keep_clear</item>
+        <item>whole_screen</item>
+    </string-array>
+    <!-- Must equal FullScreen.PREF_CUTOUT. -->
+    <string name="captantan_pref_key_cutout" translatable="false">captantan_cutout</string>
     <!-- Live resizing (package 3.2): said once per session when the server cannot take the window's size. -->
     <string name="captantan_resize_limited">The remote desktop cannot take this window\'s size; it is shown at %1$d × %2$d</string>
     <!-- Save in the bookmark editor on a bookmark without a label, host or port. -->
@@ -192,7 +204,7 @@
     <string name="captantan_bar_fullscreen_keep_summary">Docked only. Full screen then hides the system bars, and the bar stays at the top with the remote desktop below it.</string>
     <string name="captantan_bar_scale">Remote scale</string>
     <string name="captantan_bar_scale_link">Remote scale: set by the link</string>
-    <!-- the remote scale menu: "Automatic (175 %)" for this window's density -->
+    <!-- the remote scale menu: "Automatic (175 %)" for this window's screen -->
     <string name="captantan_bar_scale_auto">Automatic (%1$d %%)</string>
     <string name="captantan_bar_scale_custom">Custom (%1$d %%)</string>
     <!-- roadmap 5.2: system-key capture (captantan/KeyCaptureController) -->
@@ -313,12 +325,21 @@
         <item quantity="other">%1$s keep running in the background. Leave them running, or disconnect them?</item>
     </plurals>
     <string name="captantan_close_keep">Keep</string>
+    <!-- A desktop window that took a closed window's tabs says so (package 8.3, a snackbar):
+         %1$s is the sessions' names, separated by commas -->
+    <plurals name="captantan_close_moved_here">
+        <item quantity="one">%1$s moved here from a closed window</item>
+        <item quantity="other">%1$s moved here from a closed window</item>
+    </plurals>
+    <!-- A launch that could not be opened (a shortcut to a deleted connection, package 8.3): the
+         window stays on the connection list and says so -->
+    <string name="captantan_launch_gone">That connection no longer exists</string>
+    <string name="captantan_launch_not_opened">That connection could not be opened</string>
     <!-- A tab's menu (roadmap 8.1): %1$s is what the other window shows (a session's name, or
          captantan_tab_page) -->
     <string name="captantan_tab_move_to">Move to window: %1$s</string>
     <!-- a tab's tooltip: "title: state" -->
     <string name="captantan_tab_tooltip">%1$s: %2$s</string>
-    <string name="captantan_back_other_tabs">Leave running closes this window; the other sessions in its tabs keep running too.</string>
     <!-- The connection statistics panel (package 7.1, captantan/StatsPanel.java) -->
     <string name="captantan_bar_stats">Connection statistics</string>
     <string name="captantan_stats_close">Close statistics</string>

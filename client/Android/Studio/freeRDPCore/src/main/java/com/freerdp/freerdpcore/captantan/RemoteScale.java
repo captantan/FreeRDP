@@ -7,8 +7,11 @@
 package com.freerdp.freerdpcore.captantan;
 
 import android.content.Context;
+import android.graphics.Rect;
+import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.WindowManager;
 
 import com.freerdp.freerdpcore.domain.BookmarkBase;
 
@@ -36,7 +39,7 @@ import com.freerdp.freerdpcore.domain.BookmarkBase;
  * <p><b>The values.</b> This is the connection's only scale setting: upstream's Screen ->
  * Scale (100 %, 140 %, 180 %, custom) is hidden in the editor and overwritten at connect.
  * <ul>
- * <li>{@link #AUTO} (the default): from the density of the window's display
+ * <li>{@link #AUTO} (the default): from the density and the size of the window's display
  * ({@link #automatic}). Follows the window to a display of another density.</li>
  * <li>Fixed: the steps Windows offers in its own display settings, 100 % to 500 %.</li>
  * <li>{@link #CUSTOM}: any percentage from 100 to 500, the field
@@ -87,6 +90,13 @@ public enum RemoteScale implements ConnectionPrefs.Stored
 	 * desktop monitor and the remote desktop is a desktop's interface. See {@link #automatic}.
 	 */
 	static final double AUTO_PERCENT_PER_DPI = 0.75 * 100.0 / DisplayMetrics.DENSITY_DEFAULT;
+	/**
+	 * Package 8.3 (the owner's choice: 175 % on the tablet, where the rule above gave 125 %): a
+	 * large screen, held further away, gets one remote pixel at 100 % per Android dp.
+	 */
+	static final double AUTO_PERCENT_PER_DPI_LARGE = 100.0 / DisplayMetrics.DENSITY_DEFAULT;
+	/** A display at least this large (its diagonal, inches) is a large screen for Automatic. */
+	static final double LARGE_SCREEN_INCHES = 10.0;
 
 	private final String storedName;
 	private final int percent;
@@ -111,7 +121,7 @@ public enum RemoteScale implements ConnectionPrefs.Stored
 	{
 		if (bookmark == null)
 			return 0;
-		return percentIn(ConnectionPrefs.load(context, bookmark.getId()), densityDpi);
+		return percentIn(context, ConnectionPrefs.load(context, bookmark.getId()), densityDpi);
 	}
 
 	/**
@@ -123,22 +133,68 @@ public enum RemoteScale implements ConnectionPrefs.Stored
 	{
 		if (host == null || host.getBookmark() == null)
 			return 0;
-		return percentIn(SessionBarSettings.of(context, host), densityDpi);
+		return percentIn(context, SessionBarSettings.of(context, host), densityDpi);
 	}
 
 	/** The percent the settings {@code prefs} give at this density. */
-	static int percentIn(ConnectionPrefs prefs, int densityDpi)
+	static int percentIn(Context context, ConnectionPrefs prefs, int densityDpi)
 	{
 		final RemoteScale scale = prefs.getRemoteScale();
 		switch (scale)
 		{
 			case AUTO:
-				return automatic(densityDpi);
+				return automatic(context, densityDpi);
 			case CUSTOM:
 				return prefs.get(ConnectionPrefs.REMOTE_SCALE_CUSTOM);
 			default:
 				return scale.percent;
 		}
+	}
+
+	/** Whether the display {@code context} is on is a large screen for Automatic. */
+	static boolean isLargeScreen(Context context, int densityDpi)
+	{
+		final double inches = diagonalInches(context, densityDpi);
+		return inches >= LARGE_SCREEN_INCHES;
+	}
+
+	/**
+	 * The diagonal of the display {@code context} is on, in inches: its full size in pixels over
+	 * its physical dots per inch, or over the density where the display reports no believable
+	 * physical value (0 if not known).
+	 */
+	static double diagonalInches(Context context, int densityDpi)
+	{
+		if (context == null)
+			return 0;
+		final DisplayMetrics m = context.getResources().getDisplayMetrics();
+		int w = m.widthPixels, h = m.heightPixels;
+		final WindowManager wm = context.getSystemService(WindowManager.class);
+		if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+		{
+			try
+			{
+				final Rect b = wm.getMaximumWindowMetrics().getBounds();
+				w = b.width();
+				h = b.height();
+			}
+			catch (RuntimeException e)
+			{
+				// not a visual context: the resources' metrics then
+			}
+		}
+		final int dpi = (densityDpi > 0) ? densityDpi : m.densityDpi;
+		final double x = believable(m.xdpi, dpi) ? m.xdpi : dpi;
+		final double y = believable(m.ydpi, dpi) ? m.ydpi : dpi;
+		if (x <= 0 || y <= 0)
+			return 0;
+		return Math.hypot(w / x, h / y);
+	}
+
+	/** A reported physical dpi within a factor of two of the density. */
+	private static boolean believable(float physical, int density)
+	{
+		return physical > 0 && density > 0 && physical >= density / 2.0 && physical <= density * 2.0;
 	}
 
 	/** A fixed value's percent (100 to 500); 0 for {@link #AUTO} and {@link #CUSTOM}. */
@@ -148,14 +204,24 @@ public enum RemoteScale implements ConnectionPrefs.Stored
 	}
 
 	/**
-	 * Automatic: the density times {@link #AUTO_PERCENT_PER_DPI}, rounded to the nearest of the
-	 * steps Windows offers. 390 dpi gives 175 %, 280 dpi 125 %, 480 dpi 225 %, 160 dpi 100 %.
+	 * Automatic: the density times {@link #AUTO_PERCENT_PER_DPI} ({@link
+	 * #AUTO_PERCENT_PER_DPI_LARGE} on a display of {@link #LARGE_SCREEN_INCHES} or more, package
+	 * 8.3), rounded to the nearest of the steps Windows offers. A phone: 390 dpi gives 175 %, 480
+	 * dpi 225 %. A large screen: the tablet's 280 dpi gives 175 %, an external display at 160 dpi
+	 * 100 %. {@code context} is the window's (an activity: an application context can report the
+	 * wrong display, package 6.2).
 	 */
-	public static int automatic(int densityDpi)
+	public static int automatic(Context context, int densityDpi)
+	{
+		return automatic(densityDpi, isLargeScreen(context, densityDpi));
+	}
+
+	static int automatic(int densityDpi, boolean large)
 	{
 		if (densityDpi <= 0)
 			densityDpi = DisplayMetrics.DENSITY_DEFAULT;
-		final double exact = densityDpi * AUTO_PERCENT_PER_DPI;
+		final double exact =
+		    densityDpi * (large ? AUTO_PERCENT_PER_DPI_LARGE : AUTO_PERCENT_PER_DPI);
 		int best = STEPS[0];
 		for (int step : STEPS)
 			if (Math.abs(step - exact) < Math.abs(best - exact))
@@ -184,10 +250,13 @@ public enum RemoteScale implements ConnectionPrefs.Stored
 			return;
 		final int device = deviceFor(desktop);
 		bookmark.getActiveScreenSettings().setScale("custom", desktop, device);
+		final double inches = diagonalInches(context, densityDpi);
 		Log.i(TAG, "remote scale " +
 		               ConnectionPrefs.load(context, bookmark.getId()).getRemoteScale().storedName +
 		               " (bookmark " + bookmark.getId() + "): connect at " + desktop + "/" + device +
-		               " (" + densityDpi + " dpi)");
+		               " (" + densityDpi + " dpi, a " + String.format(java.util.Locale.ROOT, "%.1f", inches) +
+		               " in display: " + (inches >= LARGE_SCREEN_INCHES ? "large" : "small") +
+		               " for Automatic)");
 	}
 
 	/** For the log: the setting's stored name. */

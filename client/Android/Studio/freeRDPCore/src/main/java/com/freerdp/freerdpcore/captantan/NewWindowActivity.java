@@ -44,12 +44,18 @@ public final class NewWindowActivity extends Activity
 	/** A launch handed to a window later than this is not a fresh one. */
 	private static final long FRESH_MS = 5000;
 
-	/** The launches that made a window (their EXTRA_ASKED_AT). UI thread. */
+	/**
+	 * The launches that made a window (their EXTRA_ASKED_AT), from the last {@link #FRESH_MS}:
+	 * an older launch is not fresh whether it made a window or not, so it is dropped (package
+	 * 8.3; before, the set only grew). UI thread.
+	 */
 	private static final Set<Long> made = new HashSet<>();
 
 	/** A session window was made by {@code launch}. */
 	static void opened(Intent launch)
 	{
+		final long now = SystemClock.elapsedRealtime();
+		made.removeIf(at -> now - at > FRESH_MS || at > now);
 		if (launch != null && launch.hasExtra(EXTRA_ASKED_AT))
 			made.add(launch.getLongExtra(EXTRA_ASKED_AT, 0));
 	}

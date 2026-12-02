@@ -50,6 +50,35 @@ public final class ThemedPages
 	{
 	}
 
+	/**
+	 * Package 8.3 (the owner's choice: rewrite, do not drop): hook at the top of upstream's
+	 * HelpActivity.populate. Opens the fork's help page, {@code <language>_captantan_help_page/help.html}
+	 * for the app's language, else {@code captantan_help_page/help.html} (English), and returns
+	 * true. Upstream's pages ({@code help_page/}) describe its floating toolbar, which the fork
+	 * does not show; they stay in the assets unedited. False if the fork's page is missing (then
+	 * upstream's code opens its own).
+	 */
+	public static boolean openHelp(Context context, WebView view)
+	{
+		final String language = Locale.getDefault().getLanguage().toLowerCase(Locale.ROOT);
+		for (String dir : new String[] { language + "_captantan_help_page/", "captantan_help_page/" })
+		{
+			final String asset = dir + "help.html";
+			try (InputStream in = context.getAssets().open(asset))
+			{
+				Log.i(TAG, "help: " + asset + " (language " + language + ")");
+				view.loadUrl(ASSETS + asset);
+				return true;
+			}
+			catch (IOException e)
+			{
+				// not in this language: the next
+			}
+		}
+		Log.w(TAG, "help: the fork's help page is missing; upstream's is shown");
+		return false;
+	}
+
 	/** The page's HTML with the theme's style sheet added (at the end of its head). */
 	public static String style(Context context, String html)
 	{

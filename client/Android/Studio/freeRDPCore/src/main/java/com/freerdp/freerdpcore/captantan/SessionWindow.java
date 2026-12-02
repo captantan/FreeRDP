@@ -24,6 +24,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 
 import com.freerdp.freerdpcore.R;
 import com.freerdp.freerdpcore.application.SessionState;
@@ -138,12 +139,6 @@ public final class SessionWindow
 		/** Upstream's onSessionConnected(): binds the surface and the input to the window. */
 		void connected();
 
-		/** Upstream's onSessionFailed(): says so unless {@code quiet}, and closes the window. */
-		void failed(boolean quiet);
-
-		/** Upstream's onSessionDisconnected(): closes the window. */
-		void disconnected();
-
 		/**
 		 * Package 6.2: the activity's onNewIntent(), for a launch that the app hands to this
 		 * window itself ({@link #deliver}).
@@ -230,6 +225,8 @@ public final class SessionWindow
 	private AlertDialog backDialog;
 	/** Package 8.1: closing was asked about already, nothing more to ask (ClosePrompts). */
 	boolean closeAsked;
+	/** Package 8.3: a message for the window, shown when it is next visible ({@link #say}). */
+	private CharSequence toSay;
 	private SessionState blank;
 	/** This window's own full screen, in a desktop window (package 6.1, {@link FullScreen}). */
 	private boolean ownFullScreen = false;
@@ -824,7 +821,9 @@ public final class SessionWindow
 		sessionView.setFocusableInTouchMode(true);
 		sessionView.requestFocus();
 		// The system bars go again as the settings say; a connect waits for those insets.
-		resizer.expectInsets("the connection list closed");
+		resizer.expectInsets("the connection list closed",
+		                     FullScreen.hideStatusBar(activity, this) ||
+		                         FullScreen.hideNavigationBar(activity, this));
 		activity.hideSystemBars();
 		ViewCompat.requestApplyInsets(activity.getWindow().getDecorView());
 		return true;
@@ -1232,6 +1231,57 @@ public final class SessionWindow
 		});
 	}
 
+	/**
+	 * Package 8.3: a message at the bottom of this window (a snackbar). A window nobody sees
+	 * (minimised) shows it when it is next visible; a later message replaces one not shown yet.
+	 */
+	void say(CharSequence text, String why)
+	{
+		if (destroyed || activity.isFinishing())
+			return;
+		if (!started)
+		{
+			Log.i(TAG, "say: " + name + " is not visible; its message waits (" + why + ")");
+			toSay = text;
+			return;
+		}
+		Log.i(TAG, "say: " + name + " shows a message (" + why + ")");
+		final View root = activity.findViewById(android.R.id.content);
+		if (root != null)
+			Snackbar.make(root, text, Snackbar.LENGTH_LONG).show();
+	}
+
+	/**
+	 * Hook at the top of upstream's closeSessionActivity(), which closed the window when a launch
+	 * could not be opened (a shortcut or a list row of a connection that was deleted, a reference
+	 * it does not know). Package 8.3: the window stays and shows the connection list with a
+	 * message (true); since 8.1 a window does not close because it has nothing to show, and closing
+	 * the last one raised "Close all sessions?". False (upstream closes the window) only for a window
+	 * that closes anyway.
+	 */
+	public boolean launchNotOpened()
+	{
+		if (destroyed || activity.isFinishing())
+			return false;
+		final Intent intent = activity.getIntent();
+		final String ref = (intent != null)
+		                       ? intent.getStringExtra(SessionActivity.PARAM_CONNECTION_REFERENCE)
+		                       : null;
+		final boolean gone = ref != null && ConnectionReference.isBookmarkReference(ref);
+		Log.i(TAG, "launch: " + describe(intent) + " not opened in " + name + " (" +
+		               (gone ? "its connection no longer exists" : "nothing it can open") +
+		               "): " + (host != null ? "it keeps " + host : "the connection list"));
+		if (host == null)
+			showPage(gone ? "its connection no longer exists" : "a launch it could not open",
+			         false);
+		else
+			activity.setIntent(SessionLauncher.intentFor(activity, host));
+		say(activity.getString(gone ? R.string.captantan_launch_gone
+		                            : R.string.captantan_launch_not_opened),
+		    "a launch not opened");
+		return true;
+	}
+
 	// ****************************************************************************
 	// From the activity
 
@@ -1243,6 +1293,12 @@ public final class SessionWindow
 		keyCapture.onStart();
 		stats.onStart();
 		page.onStart();
+		if (toSay != null)
+		{
+			final CharSequence text = toSay;
+			toSay = null;
+			say(text, "the window is visible again");
+		}
 		if (host != null)
 		{
 			host.setPainting(true);
