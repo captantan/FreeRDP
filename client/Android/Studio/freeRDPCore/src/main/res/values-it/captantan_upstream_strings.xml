@@ -131,6 +131,7 @@
     <string name="settings_redirect_microphone">Reindirizza il microfono</string>
     <string name="settings_redirect_camera">Reindirizza la fotocamera</string>
     <string name="settings_redirect_printer">Reindirizza la stampante</string>
+    <string name="settings_redirect_clipboard">Reindirizza gli appunti</string>
     <string name="settings_security">Sicurezza</string>
     <string-array name="security_array">
         <item>Automatica</item>

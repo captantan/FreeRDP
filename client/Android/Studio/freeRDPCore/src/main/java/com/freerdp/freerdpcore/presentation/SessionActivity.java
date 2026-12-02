@@ -1134,11 +1134,28 @@ public class SessionActivity extends AppCompatActivity
 	private final SessionWindow.Ports windowPorts = new SessionWindow.Ports() {
 		@Override public void setSession(SessionState state)
 		{
+			final boolean other = state != session;
 			session = state;
 			connectCancelledByUser = false;
 			backPressedTime = 0;
 			if (state == null)
 				pendingConnectBookmark = null;
+			if (other && state != null)
+				renewClipboard();
+		}
+
+		// Upstream's proxy (3.34.1) ignores a clip it wrote itself, which came from the session it
+		// showed. A window that now shows another session takes a new proxy, so that what the last
+		// session copied is sent to this one, as on every focus gain.
+		private void renewClipboard()
+		{
+			if (mClipboardManager == null || isDestroyed())
+				return;
+			mClipboardManager.removeClipboardboardChangedListener(SessionActivity.this);
+			mClipboardManager = ClipboardManagerProxy.getClipboardManager(SessionActivity.this);
+			mClipboardManager.addClipboardChangedListener(SessionActivity.this);
+			if (hasWindowFocus() && isClipboardEnabled())
+				mClipboardManager.getPrimaryClipManually();
 		}
 
 		@Override public SessionState getSession()

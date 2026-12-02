@@ -10,9 +10,9 @@ maintainer decides otherwise, case by case.
 
 - **Branches:** `captantan` is the fork's default branch and the only one that is built. `master` mirrors
   upstream and is never built. Remotes: `origin` is the fork, `upstream` is `FreeRDP/FreeRDP`.
-- **Cut from** upstream tag `3.33.1`, plus upstream's own commit `b1ced020d` (cherry-picked with `-x`), which
-  declares and requests `ACCESS_LOCAL_NETWORK`. Android 17 needs it for local-network connections from an app
-  that targets API 37. It is in no release yet; when its original arrives in a release the merge is clean.
+- **Based on** upstream release `3.34.1`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01 (see
+  "Upstream 3.34.1 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
+  (`ACCESS_LOCAL_NETWORK`), arrived with `3.34.0`; the fork carries no upstream commit of its own now.
 - **Upstream changes come in only at upstream release tags**, never from upstream `master`.
 - **Who builds it:** releases are built and signed outside this repository, from a release tag of this fork.
   The signing key is not in the repo. The only compiler that runs on pull requests is the GitHub Actions
@@ -239,7 +239,7 @@ The diagnostics that measured this (formats, volume values, and peak and RMS of 
 volume scaling every two seconds, in logcat) are the first commit of pull request 8 in this repository,
 reverted by the second: cherry-pick it onto a branch to measure again.
 
-**Hard-coded identifiers checked at 3.33.1** (repeat this check after each merge, step 5 below): the only
+**Hard-coded identifiers checked at 3.33.1 and again at 3.34.1** (repeat this check after each merge, step 5 below): the only
 two that collided were the clipboard authority (above) and the application ID. Left alone on purpose:
 `android:taskAffinity="com.freerdp.session"` (tasks are not shared between apps with different UIDs),
 the notification channel ID `rdp_print` (per app), and the activity and service class names (namespace, not
@@ -349,7 +349,8 @@ session. Two rules: a session is shown in at most one window, and a window shows
     off).
   - A change of the remote clipboard is dropped and not replayed on attach (replaying could overwrite
     something copied on the device since). On attach the device's clipboard is sent to the session, as
-    on every focus gain.
+    on every focus gain (since 3.34.1 only if the connection's "Redirect Clipboard" is on, and through
+    a new clipboard proxy when the window showed another session: see "Upstream 3.34.1 merged").
   - It is ended by the screen-off timer like every other session. That timer now also ends sessions
     that are still connecting; upstream's only disconnected connected ones.
 - **A late launch is dropped.** A bookmark is loaded off the UI thread. If its window was closed or given
@@ -3497,12 +3498,101 @@ decided to have built here (the camera cut-out setting).
   Gateway, an API 29 device, a mirrored or a second external display. Out of scope: the app-store
   listing icon (another repository) and further languages.
 
+**Upstream 3.34.1 merged** (2026-12-01, the fork's first upstream merge; `3.33.1..3.34.1` is 905 commits,
+567 files, 14 of them in `client/Android`)
+
+- **What upstream brought to the Android client:**
+  - A per-bookmark **"Redirect Clipboard"** (`bookmark.redirect_clipboard`, on by default) under the
+    bookmark's Advanced settings, Redirection. Off: `-clipboard` instead of `/clipboard`, and
+    `SessionActivity` neither reads nor writes the device's clipboard for that session
+    (`isClipboardEnabled()`). Stored in the Room database (new column, below), in the editor's shared
+    preferences and the parcel (`BookmarkBase`), and in `.rdp` files (`redirectclipboard:i:0` written
+    only when off, read as on unless `0`). The fork's sessions use it without a change: the clipboard
+    callbacks reach the window's `SessionActivity` through `SessionHost.toWindowUi`, and its `session`
+    is the session the window shows. The restyled editor shows it (upstream's `CheckBoxPreference`,
+    styled by 7.2b's preference theme). Italian: `settings_redirect_clipboard` = "Reindirizza gli
+    appunti" in `values-it/captantan_upstream_strings.xml`.
+  - **Clipboard fixes** (`android_cliprdr.c`, `android_event.c`, `ClipboardManagerProxy.java`): the
+    native clipboard is locked around every use; a device clipboard change before the channel is up
+    (or after it closed) is dropped instead of crashing, and is announced only once the server's
+    Monitor Ready has come (`clipboardSync`); each proxy labels the clips it writes
+    (`rdp-clipboard-<id>`) and ignores a clip with its own label, so text from the server is no longer
+    sent straight back to it. Upstream also removed the `Log.v` lines that printed clipboard text
+    (`OnRemoteClipboardChanged`, `onClipboardChanged`); the image line (a byte count) stays.
+  - **Fork follow-up for the label:** a proxy belongs to a window, and a fork window shows one session
+    after another. Without a change, text copied in session A and pasted after switching the same
+    window to session B would not reach B (the clip has the window's own label). The fork's
+    `windowPorts.setSession` in `SessionActivity` (`renewClipboard`) takes a new proxy when the window
+    is given another session, and, if the window has focus and B's clipboard is on, sends the device's
+    clipboard at once. Between two windows nothing changes (each has its own label).
+  - **`ACCESS_LOCAL_NETWORK`** (upstream #14247): declared in `freeRDPCore/src/main/AndroidManifest.xml`
+    and requested at run time in `SessionActivity.connect(BookmarkBase)` on Android 17 and later
+    (`Build.VERSION_CODES.CINNAMON_BUN`), together with the microphone and camera permissions, before
+    the connect. This is exactly the commit the fork had cherry-picked (`b1ced020d`); the merge kept one
+    copy of each line. The fork's connect path goes through it: every bookmark launch and quick
+    connect reaches `SessionActivity.connect(BookmarkBase)` (through `SessionLauncher` and
+    `processIntent`), which asks before `SessionWindow.start` and `SessionHost.connect`. A launch from
+    an `rdp:`/`freerdp:` URI or an `.rdp` file (`connect(Uri)`) does not ask, as upstream. The answer is
+    not checked: a refusal still connects, and Android 17 is expected to refuse the connection to an
+    address on the local network (what each answer does, on a host on the local network and on one
+    reached over the VPN, is in the device run below). The compile check asserts the permission in
+    the merged manifest and the request string in the dex.
+  - **Room migration 18 to 19** (`AppDatabase.java`): `ALTER TABLE 'bookmarks' ADD 'redirect_clipboard'
+    INTEGER NOT NULL DEFAULT true`, the same form as 17 to 18, which the fork already shipped. Existing
+    bookmarks keep everything and get the clipboard on (what they had). The fork has no schema change of
+    its own (rule 5: per-connection settings are in `ConnectionPrefs`), so nothing collides.
+    **Downgrade:** a build from before this merge (database version 18) cannot open a version 19
+    database: Room has no 19 to 18 migration and the bookmarks database has no destructive fallback, so
+    it throws `IllegalStateException` when it opens the bookmarks. Android refuses a lower
+    `versionCode` anyway, except over `adb install -d`; uninstalling deletes the bookmarks. A
+    **rollback release** under "Package and version scheme" (a higher `versionCode` with older source)
+    must therefore keep `DB_VERSION = 19`, `MIGRATION_18_19`, the `redirectClipboard` field in
+    `BookmarkEntity` and its line in `BookmarkConverter`, or every updated device loses its bookmark
+    list.
+  - `LibFreeRDP.java`: upstream now adds `/cert:ignore` only if "Accept all certificates" is set
+    (`ApplicationSettingsActivity.getAcceptAllCertificates`). The fork removed both (package 1.6), so
+    the conflict was resolved to no `/cert:ignore`; the getter stays in upstream's file, unused. Also new
+    and taken: a `/drive:` argument from a URI that points into the app's data directory is refused.
+  - `android_freerdp.c`: `android_Pointer_SetPosition` no longer asserts on a null context.
+  - Nothing changed in `build.gradle`, the `client/Android/cmake/External*.cmake` files, the NDK or
+    dependency versions, or `cmake/DepVersions.cmake`, so `assets/captantan_notices.html` stays.
+- **Conflicts and their resolution:** `LibFreeRDP.java` (above: no `/cert:ignore`);
+  `ClipboardManagerProxy.java` (upstream's label, the fork's `ClipboardImageProvider.getContentUri`);
+  `libfreerdp/codec/h264.h` (upstream's new `hevc`, `hevc444` and `yuv444` fields, then the fork's
+  `captantanCodecName`, still last). Everything else merged without a conflict, including
+  `SessionActivity.java`, `android_event.c` and `android_freerdp.c` with the fork's hooks.
+- **Library changes the fork's native code leans on, read again:**
+  - Statistics (7.1): `rdpgfx_stats_*` are unchanged (upstream dropped only its test,
+    `TestRdpgfxStats.c`). `RDPGFX_CODECID_MAX` grows to `0x13` only with `WITH_GFX_AZURE` (HEVC), which
+    the fork does not build; with it on, `CAPTANTAN_STATS_CODECS` (16) would no longer match and the
+    graphics row would say "not reported" (by design) until `captantan_stats` learns the new IDs.
+  - GFX capabilities: the client now offers H.264 only if `freerdp_codec_supported(...,
+    FREERDP_CODEC_AVC420, FALSE)` (new in 3.34.0, `libfreerdp/codec/h264.c`). That probes once per
+    process by creating and freeing a decoder context, so the log shows one extra "H.264 decoder
+    subsystem" / "MediaCodec using" pair at the first GFX connect. If neither MediaCodec nor OpenH264
+    can start, H.264 is no longer offered at all (before, it was offered and then failed). `/gfx`
+    parsing (`client/common/cmdline.c`) gained AVC-mixed, AV2 and HEVC options, all of them off or not
+    built on Android: `GraphicsMode`'s three arguments mean what they meant.
+  - `h264_mediacodec.c`: `mediacodec_init` refuses HEVC contexts; the fork's `strncpy` of the codec
+    name merged unchanged.
+- **Native version string:** upstream's `cmake/GetProjectVersion.cmake` now has
+  `USE_VERSION_FROM_GIT_TAG` off (it was on at 3.33.1), so `libfreerdp` reports the hard-coded
+  `3.34.1`, not the git tag. The Java loader's check (`^(\d+)\.(\d+)\.(\d+).*`) still passes; the About
+  page shows the fork's version name with `(3.34.1)` after it.
+- **Upstream workflows:** no new workflow file; five changed (`emscripten`, `freebsd`, `macos`,
+  `mingw`, `issue-autoclose`). `issue-autoclose.yml` ("Close inactive issues", daily) now also marks
+  pull requests stale after 30 days and closes them 30 days later. At this merge the upstream
+  workflows were found **active** on this repository (rule 7 says disabled), and their scheduled runs
+  have been running on `captantan`; see step 8 of the merge checklist.
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
 - **Tag = `v` + versionName**, for example `v3.33.1-captantan.1`. The leading `v` and a three-number core are
-  required: the native library's version string comes from the git tag and the Java loader refuses to start
-  unless it matches `^(\d+)\.(\d+)\.(\d+).*` (`LibFreeRDP.java`).
+  required by the release build, which asserts the tag. (Until 3.33.1 the native library's version string
+  came from the git tag and the Java loader refuses to start unless it matches `^(\d+)\.(\d+)\.(\d+).*`
+  (`LibFreeRDP.java`); since 3.34.0 upstream's `USE_VERSION_FROM_GIT_TAG` is off and the native version is
+  the hard-coded upstream release.)
 - `versionCode = MAJOR x 1,000,000 + MINOR x 10,000 + PATCH x 100 + R`. `3.33.1-captantan.1` is `3330101`.
 - `R` starts at 1 after each upstream merge and goes up by one for every tag (a fix of ours, a rebuild, a
   rollback), 99 at most. Every tag needs a higher `versionCode` than everything already published.
@@ -3511,7 +3601,9 @@ decided to have built here (the camera cut-out setting).
   `versionCode` equal them.
 - **Rollback:** keep the upstream part at the newest release ever shipped and take the next `R`, even if the
   source is older. Example: 3.34.0 shipped as `3340001`; rolling back to the 3.33.1 code gives
-  `3.34.0-captantan.2` / `3340002`.
+  `3.34.0-captantan.2` / `3340002`. The bookmark database's version must never go down in a rollback:
+  keep upstream's newest migration (from 3.34.1: `DB_VERSION = 19` and the `redirect_clipboard` column,
+  see "Upstream 3.34.1 merged"), or updated devices cannot open their bookmarks.
 
 ## Releasing a tag
 
@@ -3544,18 +3636,41 @@ compile check runs on the merge.
 
 1. `git fetch upstream --tags`. Check that the tag is a stable release
    (`gh release view 3.34.0 -R FreeRDP/FreeRDP`: not a draft or pre-release) and read its release notes and
-   security advisories. Upstream tags have no `v` prefix.
+   security advisories. Upstream tags have no `v` prefix. The advisories with the release that fixed them
+   (look for those whose patched version is newer than the fork's base and that touch the Android
+   client, its channels or the libraries it builds):
+
+   ```bash
+   gh api 'repos/FreeRDP/FreeRDP/security-advisories?per_page=100&sort=published' --jq '.[] | [.ghsa_id, .severity, ([.vulnerabilities[]?.patched_versions] | join(",")), .summary] | @tsv'
+   ```
+
+   Before merging, read upstream's Android diff (`git diff <old tag> <new tag> -- client/Android`) and,
+   for each file in it, the fork's own diff (`git diff <old tag> captantan -- <file>`). Also
+   `git diff <old tag> <new tag> --stat -- .github/workflows cmake client/Android/cmake`.
 2. `git checkout captantan && git pull --ff-only origin captantan`, then a branch for the merge.
 3. `git merge --no-ff 3.34.0` (the tag, never `upstream/master`). A release tag is always a descendant of the
-   previous one, so this is an ordinary merge. The cherry-picked `b1ced020d` merges cleanly once its original
-   arrives.
+   previous one, so this is an ordinary merge. An upstream commit the fork cherry-picked merges cleanly
+   once its original arrives; check that its lines are there once (3.34.1 did this for `b1ced020d`).
+   Commit the merge with only the conflict resolutions in it; every other fix goes in commits after it,
+   so the review can tell them apart.
 4. Resolve conflicts keeping our edits and taking upstream's everywhere else. The usual places:
    - `client/Android/Studio/aFreeRDP/build.gradle`: keep our `applicationId`, the commented-out signing
      config on `release`, and the `apply from: 'captantan.gradle'` line; take everything else.
    - `client/Android/cmake/External{OpenSSL,OpenH264,FFmpeg}.cmake`: keep `CAPTANTAN_MAKE_JOBS` in the `make`
      command lines.
    - `freeRDPCore/src/main/AndroidManifest.xml`, `ClipboardImageProvider.java`, `ClipboardManagerProxy.java`:
-     keep the authority following the application ID.
+     keep the authority following the application ID. Keep `renewClipboard` in `SessionActivity`'s
+     `windowPorts.setSession` while the proxy ignores clips by a per-instance label (3.34.1); if upstream
+     ties the label to the session instead, drop it.
+   - `data/AppDatabase.java` (upstream's Room schema): a new migration merges cleanly. Read it: it must
+     keep existing rows (the owner's devices hold real bookmarks), and the fork has no column of its own
+     (rule 5). Write in this file what a downgrade does, and keep the newest migration in a rollback
+     (see "Package and version scheme"). A new bookmark setting also needs its Italian string and, if it
+     changes what a session does, a look at whether `SessionHost` or `SessionWindow` must follow it.
+   - A new runtime permission request in upstream's `SessionActivity.connect`: the fork's connect path
+     goes through that method (bookmark launches and quick connect, not `connect(Uri)`); one in
+     `connectWithTitle` or later would be bypassed and belongs in `SessionWindow.start`. Add the
+     permission to the compile check's manifest assertions.
    - `SessionActivity.java`, `LibFreeRDP.java`, `KeyboardMapper.java`: upstream edits these often. Re-apply
      our hooks (find them with `git grep -n "captantan fork"`). If upstream has landed the same feature,
      prefer upstream's and drop ours, and update this file.
@@ -3664,7 +3779,7 @@ compile check runs on the merge.
        emptied on the session thread. `cpp/CMakeLists.txt`: keep the two source lines.
      - `winpr/libwinpr/input/keycode.c` (`KEYCODE_TO_VKCODE_EVDEV`) is where the positions come from. If
        upstream fills one of the twelve gaps, the entry in `captantan_keyboard_override` only repeats it.
-       `GetVirtualKeyCodeFromKeycode` asserts that an entry is not 0: the table has none at 3.33.1.
+       `GetVirtualKeyCodeFromKeycode` asserts that an entry is not 0: the table has none at 3.33.1 or 3.34.1.
    - The display control files (package 3.1):
      - `android_disp.c`: keep the call to `captantan_disp_channel_opened` in `android_disp_init` (after
        `disp->custom = afc`, which `captantan_disp.c` reads), the call to `captantan_disp_channel_closed`
@@ -3703,8 +3818,10 @@ compile check runs on the merge.
        In the output of this, only comments may match:
 
        ```bash
-       git grep -n 'sendMonitorLayout' -- client/Android/Studio
+       git grep -n 'LibFreeRDP\.sendMonitorLayout' -- client/Android/Studio
        ```
+
+       (The bare name also matches the method's own definition in `LibFreeRDP.java`, which is fine.)
 
      - `SessionActivity.java`, `onWindowInsetsChanged`: keep the caption-bar lines after `insetsTop` and
        the `setSystemInsets` call after `scrollView.setPadding`. The four values passed must stay what
@@ -3813,7 +3930,8 @@ compile check runs on the merge.
        `TransportDisconnect`; if anything in the client starts setting them too, chain them), and
        the GFX surface's `h264` and the context's `mux` (`libfreerdp/gdi/gfx.c`).
    - `ApplicationSettingsActivity.java` (`clearCertificateCache`) and `settings_app_security.xml`: keep the
-     call to `CertificateStore.clear` and the removed "Accept all certificates". If upstream moves its
+     call to `CertificateStore.clear` and the removed "Accept all certificates". `LibFreeRDP.java`: since
+     3.34.0 upstream adds `/cert:ignore` when `getAcceptAllCertificates` is set; that line stays out. If upstream moves its
      certificate store again, update `CertificateStore`.
    - `LibFreeRDP.java` (`setConnectionInfo`): keep `GraphicsMode.gfxArgument` in place of the hard-coded
      `/gfx:AVC444,AVC420,RFX,progressive`. If upstream changes that string or the GFX/H.264 branch, carry
@@ -3863,12 +3981,22 @@ compile check runs on the merge.
 5. **Repeat the identifier search**; look at anything new that must follow the application ID:
    `git grep -n -E 'authorities|sharedUserId|accountType|<permission|targetPackage|taskAffinity|"com\.freerdp\.[a-z.]*"' -- client/Android`
    (content provider authorities, permissions, shortcut targets, literals compared with the package name).
-6. Check the result: `git grep -n "captantan fork"` still lists every edit above; `git diff 3.34.0 --stat`
-   shows only our files; check upstream's `cmake/DepVersions.cmake` for changed dependency versions and update
-   `assets/captantan_notices.html` if a packaged library changed or was added.
-7. Set `VERSION_NAME=3.34.0-captantan.1` and `VERSION_CODE=3340001` in `release.properties`.
-8. `gh workflow list -a -R captantan/FreeRDP`: disable any workflow that is new.
-9. Open the pull request and wait for the compile check. Merge, then release `v3.34.0-captantan.1` as above.
+6. Check the result: `git grep -n "captantan fork"` still lists every edit above (compare the marks
+   before and after: `diff <(git grep -h "captantan fork" <old head> | sed 's/^[ \t]*//' | sort) <(git grep
+   -h "captantan fork" HEAD | sed 's/^[ \t]*//' | sort)`); the files that differ from upstream are the
+   same set as before the merge (`diff <(git diff <old tag> <old head> --name-only) <(git diff <new tag>
+   HEAD --name-only)`, plus any file added on purpose); check upstream's `cmake/DepVersions.cmake` and
+   `client/Android/cmake/` for changed dependency versions and update `assets/captantan_notices.html` if
+   a packaged library changed or was added. Re-read the library code listed above for each package
+   (statistics, display control, pen input) where the merge touched it.
+7. Set `VERSION_NAME=<new tag>-captantan.1` and `VERSION_CODE` (for example `3.34.1-captantan.1` /
+   `3340101`) in `release.properties`.
+8. `gh workflow list -a -R captantan/FreeRDP` and `git diff <old tag> <new tag> --stat -- .github/workflows`:
+   tell the owner what a new or changed upstream workflow would do here (scheduled ones run on
+   `captantan`, the default branch) and disable one only on the owner's word (repository settings are
+   the owner's). At 3.34.1 the upstream workflows were found active, not disabled (see "Upstream 3.34.1 merged").
+9. Open the pull request and wait for the compile check, then a short device run with its test build.
+   Merge, then release as above.
 
 ## The compile check and the test build
 
@@ -3912,6 +4040,9 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
   (back on the bar), and the strings `setKeyboardCaptureEnabled`, `hasKeyboardCapture`, `key_capture`,
   `key capture ` and ` mechanism ` in the dex (4.2's scale button and icon are no longer asserted: the
   settings sheet's chip row `captantan_bar_settings_scale` is);
+- upstream 3.34.x: `ACCESS_LOCAL_NETWORK` in the merged manifest and its request in the dex, the
+  per-bookmark clipboard setting's key `bookmark.redirect_clipboard`, its `.rdp` key `redirectclipboard`
+  and its string `settings_redirect_clipboard`;
 - before the build, the step "Check the translations" (package 8.2,
   `.github/captantan/check_translations.py`): every shipped language complete, format arguments
   equal, no name twice, the locale config exactly the shipped languages; in the release APK the
