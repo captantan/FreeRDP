@@ -3537,8 +3537,8 @@ decided to have built here (the camera cut-out setting).
     `processIntent`), which asks before `SessionWindow.start` and `SessionHost.connect`. A launch from
     an `rdp:`/`freerdp:` URI or an `.rdp` file (`connect(Uri)`) does not ask, as upstream. The answer is
     not checked: a refusal still starts the connect. Measured on the phone (Android 17): Allow
-    connects; Deny, to a host reached through the VPN (Tailscale), still connects (the tunnel is not
-    the local network); Deny, to the same host by its address on the local network (VPN off), fails
+    connects; Deny, to a host reached through a VPN, still connects (the VPN's tunnel is not the
+    device's local network); Deny, to the same host by its address on the local network (VPN off), fails
     after the 15 s connect timeout (`ERRCONNECT_CONNECT_FAILED` in `get_next_addrinfo`) and the window
     says only that the connection failed. After the second Deny Android marks the permission "don't
     ask again" (`USER_FIXED`) and the question is not shown any more; it comes back only from the
@@ -3607,6 +3607,8 @@ decided to have built here (the camera cut-out setting).
   15 s (the fork could check `checkSelfPermission` when a connect fails to a local address and say
   so; the owner decides); a launch from a URI or an `.rdp` file does not ask for the permission
   (upstream's behaviour); the rows not run above.
+- **How it is merged:** pull request 48 with a merge commit (`gh pr merge 48 --merge`), so that
+  `3.34.1` is an ancestor of `captantan` (step 9 of the merge checklist).
 - **Upstream workflows:** no new workflow file; five changed (`emscripten`, `freebsd`, `macos`,
   `mingw`, `issue-autoclose`). `issue-autoclose.yml` ("Close inactive issues", daily) now also marks
   pull requests stale after 30 days and closes them 30 days later. At this merge the upstream
@@ -4026,7 +4028,16 @@ compile check runs on the merge.
    the owner's). At 3.34.1 the upstream workflows were found active, not disabled (see "Upstream 3.34.1
    merged"): check the state column of every row, not only for new names.
 9. Open the pull request and wait for the compile check, then a short device run with its test build.
-   Merge, then release as above.
+   Merge it **with a merge commit**, never squash or rebase (every other pull request here is
+   squashed): a squash or rebase drops the upstream tag as a parent, and the next upstream merge would
+   start again from the old base with every change conflicting.
+
+   ```bash
+   gh pr merge <n> --merge -R captantan/FreeRDP
+   ```
+
+   Afterwards this must succeed: `git fetch origin && git merge-base --is-ancestor <new tag>
+   origin/captantan`. Then release as above.
 
 ## The compile check and the test build
 
