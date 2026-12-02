@@ -34,7 +34,10 @@ maintainer decides otherwise, case by case.
    a column of ours would collide with upstream's next migration). Use a separate store keyed by bookmark ID.
 6. **Never change the application ID or the signing key.** Either one makes a new app on every device.
 7. Leave upstream's 16 workflow files in `.github/workflows/` untouched (so merges never conflict on them) and
-   keep them disabled in the fork's Actions settings. After each upstream merge, `gh workflow list -a -R
+   keep them disabled in the fork's Actions settings, except CodeQL, which the owner keeps active (decided
+   2026-12-01). GitHub lists a workflow only after its first run, and only a listed one can be disabled:
+   `clang-tidy`, `clang-tidy-post`, `fuzzing` and `timezone-update` had never run at 3.34.1 (the last two
+   have monthly schedules); disable each once it shows up. After each upstream merge, `gh workflow list -a -R
    captantan/FreeRDP` shows whether a new one arrived; disable it with `gh workflow disable <file> -R
    captantan/FreeRDP`.
 
@@ -3582,8 +3585,9 @@ decided to have built here (the camera cut-out setting).
 - **Upstream workflows:** no new workflow file; five changed (`emscripten`, `freebsd`, `macos`,
   `mingw`, `issue-autoclose`). `issue-autoclose.yml` ("Close inactive issues", daily) now also marks
   pull requests stale after 30 days and closes them 30 days later. At this merge the upstream
-  workflows were found **active** on this repository (rule 7 says disabled), and their scheduled runs
-  have been running on `captantan`; see step 8 of the merge checklist.
+  workflows were found **active** on this repository (rule 7 said disabled), and their scheduled runs
+  had been running on `captantan`. On the owner's word all listed upstream workflows were disabled
+  except CodeQL (rule 7); four never-run ones cannot be disabled until they appear.
 
 ## Package and version scheme
 
@@ -3994,7 +3998,8 @@ compile check runs on the merge.
 8. `gh workflow list -a -R captantan/FreeRDP` and `git diff <old tag> <new tag> --stat -- .github/workflows`:
    tell the owner what a new or changed upstream workflow would do here (scheduled ones run on
    `captantan`, the default branch) and disable one only on the owner's word (repository settings are
-   the owner's). At 3.34.1 the upstream workflows were found active, not disabled (see "Upstream 3.34.1 merged").
+   the owner's). At 3.34.1 the upstream workflows were found active, not disabled (see "Upstream 3.34.1
+   merged"): check the state column of every row, not only for new names.
 9. Open the pull request and wait for the compile check, then a short device run with its test build.
    Merge, then release as above.
 
