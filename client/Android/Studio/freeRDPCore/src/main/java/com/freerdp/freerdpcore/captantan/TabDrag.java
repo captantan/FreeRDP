@@ -44,7 +44,10 @@ import java.util.List;
  * A text field of a session window (the page's search) would take the drag itself, as an empty
  * insert, and the tab would stay (8.1's runs). Package 8.3: when a tab is picked up, every text
  * field of the session windows passes a tab's drag on to its window ({@link #guardTextFields});
- * any other drag reaches the field as before.
+ * any other drag reaches the field as before. A tab's drag is told by {@link #current} and the
+ * clip's type, never by {@code DragEvent.getLocalState()}: Android gives the local state only to
+ * the window that started the drag (null in every other window), so it cannot tell a tab let go
+ * on another window's field.
  * The drag crosses only the app's own windows ({@code DRAG_FLAG_GLOBAL_SAME_APPLICATION}, API 35;
  * {@code DRAG_FLAG_GLOBAL} before it) and carries no text: what is dragged is kept here, since
  * every window is in this process. The tab menu stays on a touch screen's long press (a move
@@ -235,15 +238,25 @@ final class TabDrag
 		}
 	}
 
+	/**
+	 * A tab's drag: one is being dragged and the event's clip is a tab's. Not the local state,
+	 * which only the window that started the drag gets (see the class comment). At
+	 * ACTION_DRAG_ENDED there is no clip description: false, so a field ends any drag with its own
+	 * handling, which does nothing then (the window's decor view ends a tab's).
+	 */
+	private static boolean isTab(DragEvent e)
+	{
+		final ClipDescription c = e.getClipDescription();
+		return current != null && c != null && c.hasMimeType(MIME);
+	}
+
 	private static boolean onFieldDrag(SessionWindow window, View field, DragEvent e)
 	{
-		if (!(e.getLocalState() instanceof Dragged))
-			return false; // not a tab: the field's own handling
+		if (!isTab(e))
+			return false; // not a tab, or its end: the field's own handling
 		final View decor = window.getActivity().getWindow().getDecorView();
 		switch (e.getAction())
 		{
-			case DragEvent.ACTION_DRAG_ENDED:
-				return true; // the window's decor view ends it
 			case DragEvent.ACTION_DROP:
 			{
 				// In the decor view's coordinates, as the window's own drop.
@@ -264,8 +277,7 @@ final class TabDrag
 	private static boolean onDrag(SessionWindow window, View decor, DragEvent e)
 	{
 		if (e.getAction() == DragEvent.ACTION_DRAG_STARTED)
-			return current != null && e.getClipDescription() != null &&
-			    e.getClipDescription().hasMimeType(MIME);
+			return isTab(e);
 		return onDrag(window, decor, e.getAction(), e.getX(), e.getY(),
 		              e.getAction() == DragEvent.ACTION_DRAG_ENDED && e.getResult());
 	}
@@ -277,7 +289,7 @@ final class TabDrag
 		switch (action)
 		{
 			case DragEvent.ACTION_DRAG_STARTED:
-				return d != null; // a text field's: its local state was a tab's
+				return d != null; // a text field's: isTab said it is a tab's
 			case DragEvent.ACTION_DRAG_ENTERED:
 				if (d != null && d.from != window)
 					outline(window, decor);

@@ -169,6 +169,8 @@ public final class SessionResizeController implements DisplayControl.Listener
 	 * showed; a pass that still carries them is not the one waited for. Null: any pass is.
 	 */
 	private int[] insetsOfPage;
+	/** How long an expectation of insets lasts for a connect to take it up. */
+	private static final long INSETS_EXPECTED_MS = 1000;
 	private boolean waitingForInsets;
 	private final Runnable insetsTimeout = () -> {
 		waitingForInsets = false;
@@ -219,6 +221,14 @@ public final class SessionResizeController implements DisplayControl.Listener
 	 */
 	public void setSystemInsets(int left, int top, int right, int bottom)
 	{
+		// Package 8.3: an expectation no connect is waiting on ends after the 1 s a connect takes
+		// it up within (connectWhenSized), so later passes with the page's values are not logged.
+		if (insetsExpected && !waitingForInsets &&
+		    SystemClock.uptimeMillis() - insetsExpectedAt >= INSETS_EXPECTED_MS)
+		{
+			insetsExpected = false;
+			insetsOfPage = null;
+		}
 		// Package 8.1: the insets pass a connect from the page waits for (posted: this runs in
 		// the insets pass, and the viewport is made from these right below).
 		if (insetsExpected && insetsOfPage != null &&
@@ -470,7 +480,7 @@ public final class SessionResizeController implements DisplayControl.Listener
 			return;
 		}
 		// Package 8.1: a connect from the page waits for the insets of the window without it.
-		if (insetsExpected && SystemClock.uptimeMillis() - insetsExpectedAt < 1000)
+		if (insetsExpected && SystemClock.uptimeMillis() - insetsExpectedAt < INSETS_EXPECTED_MS)
 		{
 			waitingForInsets = true;
 			Log.i(TAG, "connect " + session + " waits for the insets of " + windowName + " (" +

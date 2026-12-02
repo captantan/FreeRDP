@@ -3396,7 +3396,9 @@ decided to have built here (the camera cut-out setting).
     insets apart: when the page closes and the session hides a system bar the page showed
     (`expectInsets(why, barsHide)`), a pass that still carries the page's insets is not taken for
     the session's (`insets ... are still the connection list's ... ms after ...; waiting for the
-    session's`); the 300 ms limit stays.
+    session's`); the 300 ms limit stays. An expectation no connect takes up ends after 1 s
+    (`INSETS_EXPECTED_MS`, the time `connectWhenSized` takes it up within), so a session shown from
+    the page with no connect does not keep logging that line.
   - **Removed, unreached since 8.1:** `HomeSessions.attach` with its frame, "Running" card and
     search code, and its call in `HomeActivity.onCreate` (HomeActivity is back to upstream's lines
     there; only `HomeSessions.forward` stays); `SessionSwitcher.openFromList`;
@@ -3423,7 +3425,11 @@ decided to have built here (the camera cut-out setting).
     `TabDrag` gives every text field of the session windows a drag listener that passes a tab's
     drag on to its window (the drop is taken as one on the window, at the same point); any other
     drag still reaches the field (`drag: let go on a text field of w<n>, taken as a drop on the
-    window`).
+    window`). A tab's drag is told by `TabDrag.current` and the clip's type (`isTab`), never by
+    `DragEvent.getLocalState()`: Android gives the local state only to the window that started the
+    drag (null in all others), so it would miss the case this is for, a tab let go on another
+    window's search field (the compile check fails if it comes back). At the drag's end there is no
+    clip description, and the field's own handling ends it, which does nothing then.
   - **"Close all sessions?" timing**: the dialog's log says how long Android took (`"Close all
     sessions?" shown N ms after it was asked for`); `SHOWN_CHECK_MS` stays 2 s: the run measured
     34 ms where the dialog could open, and the one case past 2 s was a window swiped away in
