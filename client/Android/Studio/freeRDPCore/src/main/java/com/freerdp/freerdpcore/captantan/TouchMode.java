@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * captantan fork: the touch input modes (roadmap 4.3).
+ * captantan fork: the touch input modes (roadmap 4.3; the touchscreen mode, 8.4).
  */
 
 package com.freerdp.freerdpcore.captantan;
@@ -23,7 +23,14 @@ public enum TouchMode implements ConnectionPrefs.Stored
 	              R.drawable.ic_touch_pointer),
 	/** The whole session is a trackpad that moves the remote pointer ({@link TrackpadInput}). */
 	TRACKPAD("trackpad", R.string.captantan_touch_mode_trackpad,
-	         R.drawable.captantan_ic_trackpad);
+	         R.drawable.captantan_ic_trackpad),
+	/**
+	 * Every finger goes to the host as a touch contact through the input channel, and the host
+	 * does its own gestures ({@link TouchscreenInput}, package 8.4). A host without the channel
+	 * gets direct touch.
+	 */
+	TOUCHSCREEN("touchscreen", R.string.captantan_touch_mode_touchscreen,
+	            R.drawable.captantan_ic_touchscreen);
 
 	public static final TouchMode DEFAULT = DIRECT;
 

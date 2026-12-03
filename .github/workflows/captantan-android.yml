@@ -629,6 +629,32 @@ jobs:
           if grep -qF 'void openFromList(' "$F/SessionSwitcher.java"; then fail "SessionSwitcher.openFromList is back (unreached since 8.1, removed in 8.3)"; fi
           if grep -qE 'name="captantan_(back_message|back_other_tabs|sessions_running)"' freeRDPCore/src/main/res/values*/captantan_strings.xml; then fail "a string unused since 8.1 is back (removed in 8.3)"; fi
           echo "sweep: help pages, cut-out setting, launch hook, removed leftovers and log strings present"
+          # Real touch (roadmap 8.4): the touchscreen mode's class and its native (found by name at
+          # run time, so a misnamed one compiles and fails at the first touch), its hook in the
+          # session view's touch listener, the native file in the build, the stored values of
+          # touch_mode and pen_mode (permanent once released), every connection asking for the
+          # input channel, the log strings the device run reads, and the resources.
+          grep -qaF "Lcom/freerdp/freerdpcore/captantan/TouchscreenInput;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/TouchscreenInput"
+          grep -qaF nativeTouch "$RUNNER_TEMP/classes.dex.all" || fail "captantan/TouchscreenInput lacks the native method nativeTouch"
+          grep -Eq " FUNC +GLOBAL +DEFAULT +[0-9]+ Java_com_freerdp_freerdpcore_captantan_TouchscreenInput_nativeTouch\$" "$RUNNER_TEMP/android-dynsyms.txt" || fail "libfreerdp-android.so does not export the native nativeTouch of captantan/TouchscreenInput"
+          grep -qxF '    captantan_touch.c' freeRDPCore/src/main/cpp/CMakeLists.txt || fail "cpp/CMakeLists.txt no longer builds captantan_touch.c"
+          grep -qF 'return onTouch(ev) || touchscreen.onTouch(ev);' "$F/PenInput.java" || fail "the session view's touch listener no longer offers fingers to TouchscreenInput (8.4)"
+          grep -qF 'modes.fingersAsDirectTouch()' "$F/TrackpadInput.java" || fail "the touchscreen mode's fallback no longer takes the direct touch path (8.4)"
+          grep -qF 'TOUCHSCREEN("touchscreen", ' "$F/TouchMode.java" || fail "TouchMode.TOUCHSCREEN's stored name changed (permanent once released)"
+          grep -qF 'ALWAYS("always");' "$F/PenInput.java" || fail "PenInput.Mode.ALWAYS's stored name changed (permanent once released)"
+          awk '/name="captantan_touch_mode_values"/,/<\/string-array>/' freeRDPCore/src/main/res/values/captantan_strings.xml | grep -o '<item>[a-z_]*</item>' | tr -d '\n' | grep -qxF '<item>direct</item><item>touch_pointer</item><item>trackpad</item><item>touchscreen</item>' || fail "touch_mode's stored values changed (permanent once released)"
+          awk '/name="captantan_pen_mode_values"/,/<\/string-array>/' freeRDPCore/src/main/res/values/captantan_strings.xml | grep -o '<item>[a-z_]*</item>' | tr -d '\n' | grep -qxF '<item>pen</item><item>scroll</item><item>always</item>' || fail "pen_mode's stored values changed (permanent once released)"
+          awk '/boolean wantsChannel\(/,/^\t}/' "$F/PenInput.java" | grep -qF 'return true;' || fail "PenInput.wantsChannel no longer asks for the input channel on every connection (8.4: the touchscreen mode can be chosen in a running session)"
+          for r in drawable/captantan_ic_touchscreen string/captantan_touch_mode_touchscreen string/captantan_touchscreen_fallback string/captantan_pen_mode_always; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r"
+          done
+          for k in touchscreen captantan.touch 'fingers as touch (input channel)' 'fingers as in direct touch (' 'gesture: ' ' moves, ' 'the input channel closed' 'the input mode changed' 'the window let go of the session' 'the window was hidden' 'Android cancelled the gesture' 'touchscreen: ' ', touch mode ' 'pen mode always'; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of real touch (8.4)"
+          done
+          for s in captantan.touch 'contact(s) down, cancelled' 'the host paused touch input' 'the host resumed touch input'; do
+            grep -qF -- "$s" "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string '$s' of real touch (8.4)"
+          done
+          echo "real touch: class, native, listener hook, fallback, stored values, channel always asked for, log strings and resources present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

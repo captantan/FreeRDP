@@ -1,7 +1,8 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * captantan fork: switching between direct touch, touch pointer and trackpad (roadmap 4.3).
+ * captantan fork: switching between direct touch, touch pointer and trackpad (roadmap 4.3), and
+ * the touchscreen mode (8.4).
  */
 
 package com.freerdp.freerdpcore.captantan;
@@ -22,10 +23,10 @@ import com.freerdp.freerdpcore.presentation.TouchPointerView;
  * The touch mode of the session a window shows ({@link TouchMode}), one per {@link SessionWindow}.
  *
  * <p>The session bar's input mode button (it was upstream's touch pointer toggle) opens a small
- * menu with the three modes, the current one ticked; its icon shows the current mode. A menu and
- * not a cycling button, so that going from direct touch to trackpad never passes through the
- * touch pointer, and not a third button, so the bar keeps its size and one button stands for one
- * either-or choice.
+ * menu with the modes (four since package 8.4), the current one ticked; its icon shows the
+ * current mode. A menu and not a cycling button, so that going from direct touch to trackpad
+ * never passes through the touch pointer, and not a third button, so the bar keeps its size and
+ * one button stands for one either-or choice.
  *
  * <p>The mode is a per-connection setting ({@code touch_mode}), also on the "RDP options" screen.
  * A choice from the menu is saved under the session's bookmark; a session without a saved bookmark
@@ -43,19 +44,22 @@ final class TouchModeSwitch
 	private final SessionInputManager input;
 	private final TouchPointerView touchPointerView;
 	private final TrackpadInput trackpad;
+	private final TouchscreenInput touchscreen;
 
 	private SessionHost host;
 	private TouchMode shownMode;
 	private PopupMenu menu;
 
 	TouchModeSwitch(SessionWindow window, SessionInputManager input,
-	                TouchPointerView touchPointerView, TrackpadInput trackpad)
+	                TouchPointerView touchPointerView, TrackpadInput trackpad,
+	                TouchscreenInput touchscreen)
 	{
 		this.window = window;
 		this.activity = window.getActivity();
 		this.input = input;
 		this.touchPointerView = touchPointerView;
 		this.trackpad = trackpad;
+		this.touchscreen = touchscreen;
 		// the puck's own close button changes the mode behind the bar's back; its padding change
 		// makes a layout pass, and the icon follows
 		touchPointerView.getViewTreeObserver().addOnGlobalLayoutListener(this::refreshIcon);
@@ -66,8 +70,20 @@ final class TouchModeSwitch
 	{
 		if (trackpad.isOn())
 			return TouchMode.TRACKPAD;
+		if (touchscreen.isOn())
+			return TouchMode.TOUCHSCREEN;
 		return touchPointerView.getVisibility() == View.VISIBLE ? TouchMode.TOUCH_POINTER
 		                                                         : TouchMode.DIRECT;
+	}
+
+	/**
+	 * True if a finger that reaches SessionView's own handlers takes the direct touch path: in
+	 * direct touch, and in the touchscreen mode, where only its fallback lets a finger get there.
+	 */
+	boolean fingersAsDirectTouch()
+	{
+		final TouchMode now = current();
+		return now == TouchMode.DIRECT || now == TouchMode.TOUCHSCREEN;
 	}
 
 	/** The window shows {@code shown} from now on: take its mode and trackpad settings. */
@@ -76,6 +92,7 @@ final class TouchModeSwitch
 		closeMenu();
 		host = shown;
 		trackpad.onShown(shown);
+		touchscreen.onShown(shown);
 		final ConnectionPrefs p = SessionBarSettings.of(activity, shown);
 		trackpad.setSettings(p.getPointerSpeed(), p.getTouchScroll(), p.getTouchDrag());
 		apply(p.getTouchMode(), "shown");
@@ -132,6 +149,7 @@ final class TouchModeSwitch
 		if ((mode == TouchMode.TOUCH_POINTER) != puck)
 			input.toggleTouchPointer();
 		trackpad.setOn(mode == TouchMode.TRACKPAD);
+		touchscreen.setOn(mode == TouchMode.TOUCHSCREEN);
 		refreshIcon();
 		Log.i(TrackpadInput.TAG, "mode " + mode.storedName() + ": " + window.getName() + " " +
 		                             host + " (" + why + "): pointer speed " +
@@ -141,7 +159,12 @@ final class TouchModeSwitch
 		                                                         : "") +
 		                             (mode == TouchMode.DIRECT ? ", one-finger drag " +
 		                                                             trackpad.getDrag().storedName()
-		                                                       : ""));
+		                                                       : "") +
+		                             (mode == TouchMode.TOUCHSCREEN
+		                                  ? ", fingers to the host as touch where it has the input "
+		                                    + "channel, else direct touch (one-finger drag " +
+		                                    trackpad.getDrag().storedName() + ")"
+		                                  : ""));
 	}
 
 	private void refreshIcon()

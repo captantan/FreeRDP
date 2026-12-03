@@ -458,8 +458,8 @@ public class LibFreeRDP
 		}
 		args.add(addFlag("clipboard", advanced.getRedirectClipboard()));
 		args.add("/disp");
-		// captantan fork: the input channel ([MS-RDPEI]), so that a pen can be sent as a pen
-		// (captantan/PenInput.java)
+		// captantan fork: the input channel ([MS-RDPEI]), so that a pen can be sent as a pen and
+		// fingers as touch (captantan/PenInput.java, captantan/TouchscreenInput.java)
 		if (com.freerdp.freerdpcore.captantan.PenInput.wantsChannel(context, bookmark))
 			args.add("/multitouch");
 

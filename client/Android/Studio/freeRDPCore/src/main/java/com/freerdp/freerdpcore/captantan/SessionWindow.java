@@ -172,6 +172,8 @@ public final class SessionWindow
 	private final TrackpadInput trackpad;
 	private final TouchModeSwitch touchModes;
 	private final PenInput pen;
+	/** Fingers to the host as touch, in the touchscreen mode (package 8.4). */
+	private final TouchscreenInput touchscreen;
 	/** System-key capture while the window has focus (package 5.2). */
 	private final KeyCaptureController keyCapture;
 	/** The session tabs in a desktop window's caption bar (package 6.1b). */
@@ -255,8 +257,10 @@ public final class SessionWindow
 		this.bar = new SessionBar(this, input);
 		this.stats = new StatsPanel(this);
 		this.trackpad = new TrackpadInput(this, sessionView, scrollView, input);
-		this.touchModes = new TouchModeSwitch(this, input, touchPointerView, trackpad);
-		this.pen = new PenInput(this, sessionView, trackpad);
+		this.touchscreen = new TouchscreenInput(this, sessionView, trackpad);
+		this.touchModes =
+		    new TouchModeSwitch(this, input, touchPointerView, trackpad, touchscreen);
+		this.pen = new PenInput(this, sessionView, trackpad, touchscreen);
 		// Package 8.1: a window that is closing while it is still on screen may still open the
 		// "Close all sessions?" dialog (after onDestroy, Android no longer lets the app).
 		activity.getLifecycle().addObserver(new androidx.lifecycle.DefaultLifecycleObserver() {
@@ -1073,6 +1077,7 @@ public final class SessionWindow
 		ports.connected();
 		host.replayPointer(activity);
 		trackpad.onBound(host);
+		touchscreen.onBound(host);
 		sessionView.invalidate();
 		// The session is resized to this window's viewport if it differs (package 3.2).
 		resizer.onBound(host);
@@ -1117,6 +1122,8 @@ public final class SessionWindow
 		// A pen the session was told about leaves it while the session can still be told (pen
 		// input). Before the trackpad forgets the session's handle.
 		pen.onUnbound(sessionGoesOn);
+		// No finger stays down on the session either (package 8.4).
+		touchscreen.onUnbound(sessionGoesOn);
 		// A button the trackpad holds is released while the session can still be told (4.3).
 		trackpad.onUnbound(sessionGoesOn);
 		input.cancelPendingEvents();
@@ -1319,6 +1326,8 @@ public final class SessionWindow
 			WindowBounds.rememberTabWindow(activity, name, "window stopped");
 		resizer.onStop();
 		keyCapture.onStop();
+		// Package 8.4: a window nobody sees keeps no finger down on its session.
+		touchscreen.cancel("the window was hidden");
 		stats.onStop();
 		page.onStop();
 		if (host != null)

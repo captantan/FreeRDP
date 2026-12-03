@@ -1802,7 +1802,8 @@ Windows App on the phone, where small remote targets are hard to hit by direct t
   ignores), drag lock (lifting the finger during a drag and going on), three-finger gestures, and RDP
   touch input (the multitouch channel, rdpei), so that the host handles touch gestures itself as
   Windows App does. The channel is loaded since "Pen input" below, which sends a pen through it; fingers
-  are still sent as a mouse.
+  go through it in the touchscreen mode since "Real touch (package 8.4)"; in the other modes they are
+  sent as a mouse.
 
 **Pen input**
 
@@ -1876,18 +1877,20 @@ pen can be sent to the host as a pen.
   - FreeRDP keeps "pressed" and "hovering" per pen across a channel that closes. Both hosts were seen
     closing the channel and opening it again a few seconds into a session; the pens are started again
     when a new channel is first used.
-- **Loading the channel.** `/multitouch` is passed when the bookmark's `pen_mode` is `pen`. It loads the
-  rdpei plugin; the host then opens the channel or does not. The client sends nothing through it but pen
-  events, so fingers, mice and touchpads go as before.
+- **Loading the channel.** `/multitouch` was passed when the bookmark's `pen_mode` is `pen`; since
+  package 8.4 it is passed for every connection (see "Real touch"). It loads the rdpei plugin; the host
+  then opens the channel or does not. The client sends nothing through it but pen events and, in the
+  touchscreen mode only, touch contacts, so fingers in the other modes, mice and touchpads go as before.
 - **Setting** (`ConnectionPrefs`, on "RDP options" in the "Touch input" category):
 
   | Key | Values (stored names) | Default | Notes |
   |---|---|---|---|
-  | `pen_mode` | `pen`, `scroll` | `pen` | `pen`: a pen where the host takes one, else as `scroll`. `scroll`: a pointer whose drag scrolls, and the input channel is not asked for |
+  | `pen_mode` | `pen`, `scroll`, `always` | `pen` | `pen`: a pen where the host takes one, else as `scroll`. `scroll`: a pointer whose drag scrolls (until 8.4 the input channel was then not asked for). `always` (8.4): a pen on every host that opened the channel, whatever system it names |
 
 - **Log** (tag `captantan.pen`, INFO; windows and sessions by number, never by title):
-  - `connect: bookmark <id>, pen mode <pen|scroll>: the input channel is asked for (/multitouch) | is not
-    asked for`;
+  - `connect: bookmark <id>, pen mode <pen|scroll|always>, touch mode <mode>: the input channel is asked
+    for (/multitouch)` (since package 8.4 it names both modes and the channel is always asked for; before,
+    `pen mode <pen|scroll>: ... | is not asked for`);
   - from the native side `channel: the host opened the input channel (...)`, `channel: the input channel
     was closed`, `channel: input protocol <v>, features <f>, pen events <yes|no>, host system <name>
     (<major>/<minor>)`, `channel: the host has not opened the input channel`, and `pen registered: the
@@ -1921,9 +1924,9 @@ pen can be sent to the host as a pen.
   - **Windows:** opens the channel (protocol 3.0, multipen) and takes the pen as a pen: a pen cursor
     while hovering, strokes with pressure in a drawing application, the side button as the pen's barrel
     button (a right click). With `pen_mode` = `scroll` the pen is a pointer there too.
-  - **GNOME Remote Desktop 49 or later:** opens the channel and would drop pen events, so the pen is a
-    pointer whose drag scrolls, whatever `pen_mode` says. Before 49 there is no channel and the result is
-    the same.
+  - **GNOME Remote Desktop 49 or later:** opens the channel and drops pen events, so the pen is a
+    pointer whose drag scrolls, unless `pen_mode` is `always` (8.4), which sends it as a pen and the host
+    then gets nothing from it. Before 49 there is no channel and the pen is a pointer in every mode.
 - **Device runs** (2026-11-26, the tablet; the phone has no pen; the table is in the pull request):
   - Evidence build: see "What was found".
   - The build with the behaviour: on the Windows host hover, tap, strokes with pressure in a drawing
@@ -1938,13 +1941,14 @@ pen can be sent to the host as a pen.
     tilt is sent but nothing was looked at that uses it), a host older than GNOME 49, a second pen, a
     stylus on another device.
 - **Not in this package**, written down for later:
-  - real touch through `freerdp_client_handle_touch`, so that the host handles finger gestures itself.
-    The channel is now loaded and both hosts open it; GNOME Remote Desktop from 49 injects touch from it,
-    so this would work on both. It changes what every finger does, so it wants its own package and its
-    own setting;
-  - a pen on GNOME: its pen callback is a stub until libei can submit pen events. When that changes, the
-    "says it is Windows" test in `captantan_pen.c` (`CAPTANTAN_PEN_STATE_WINDOWS`) is the one place to
-    widen;
+  - real touch, so that the host handles finger gestures itself: built in package 8.4 ("Real touch"),
+    as an input mode of its own;
+  - a pen on GNOME: its pen callback is a stub until libei can submit pen events (read again on
+    2026-12-02 on GNOME Remote Desktop's main branch: `input_pen` in `src/grd-rdp-dvc-input.c` still
+    returns success and drops the event; libei's main branch has gained an `ei_stylus` interface that the
+    host does not use yet). The "says it is Windows" test is in `PenInput.asPen` (the native side only
+    reports `CAPTANTAN_PEN_STATE_WINDOWS`); since 8.4 `pen_mode` = `always` leaves it out, so a host that
+    starts injecting pens needs no new build: choose "Always a pen" for it;
   - rotation (the pen's twist) is not sent: the tablet's pen does not report it;
   - the flags the client announces to the host (`CS_READY`: touch visuals and so on) are FreeRDP's
     defaults.
@@ -3264,6 +3268,7 @@ connection's name alone has no gender to agree with).
 | key capture, system keys | cattura dei tasti, tasti di sistema |
 | trackpad (the input mode) | touchpad; a real one is "touchpad fisico" |
 | touch pointer, direct touch | puntatore touch, tocco diretto |
+| touchscreen (the input mode, 8.4) | Touchscreen; "touch input" is "input touch" |
 | remote scale | scala remota |
 | full screen | schermo intero |
 | overlay, docked (the bar) | sovrapposta, ancorata |
@@ -3495,7 +3500,8 @@ decided to have built here (the camera cut-out setting).
   - Real touch to the host (decision 4) and the pen as a pen on the GNOME host (asked by the owner
     after the run, "because I am curious and why hold back"): both through the input channel; the
     GNOME host answers `input protocol 3.0, features 0x1 (multipen), pen events yes, host system
-    Unix`. Packages of their own (8.4 for the pen).
+    Unix`. Both became package 8.4: real touch, and the pen mode "always" (the GNOME host drops pen
+    events, see "Real touch").
   - The rows marked not run above, for the next run that has the time.
 - **Cannot be run here** (hardware the owner does not have; nothing built for them): an RD
   Gateway, an API 29 device, a mirrored or a second external display. Out of scope: the app-store
@@ -3615,6 +3621,167 @@ decided to have built here (the camera cut-out setting).
   workflows were found **active** on this repository (rule 7 said disabled), and their scheduled runs
   had been running on `captantan`. On the owner's word all listed upstream workflows were disabled
   except CodeQL (rule 7); four never-run ones cannot be disabled until they appear.
+
+**Real touch** (package 8.4)
+
+A fourth input mode, **Touchscreen**: every finger goes to the host as a touch contact through the
+input channel ([MS-RDPEI], the same channel "Pen input" sends a pen through), and the host does its
+own gestures, as with a touchscreen of its own. Asked for in 8.3 (decision 4, "wanted"); first asked
+as "the pen as a pen on the GNOME host", which cannot work from the client today (see "What the hosts
+do"), so the owner chose this scope, with a third pen mode, "always as a pen", beside it.
+
+- **The owner's decisions** (asked before anything was built, 2026-12-02):
+  1. A fourth input mode beside direct touch, touch pointer and trackpad, named **Touchscreen** in the
+     menu and the settings (stored `touchscreen`), per connection and in the session bar's input mode
+     menu. Direct touch stays the default.
+  2. Every finger goes to the host: the app's own pinch zoom and pan of the picture are not reached in
+     this mode. A picture already zoomed stays zoomed; Reset zoom on the bar puts it back.
+  3. A host with no input channel open (GNOME Remote Desktop before 49, or a channel that closed):
+     fingers take the direct touch path for that session, and the window says so once.
+  4. The pen is unchanged in this mode (its own setting decides).
+  5. The third pen mode is "Always a pen: a host that ignores pens gets nothing" (stored `always`);
+     the default stays `pen`.
+- **What a finger does** (`captantan/TouchscreenInput.java`, new; its class comment is the
+  reference): only fingers of a touch screen (tool type finger, source touchscreen) are sent; a
+  touchpad's fingers come from a mouse source and keep their path, as do a mouse and the pen. Each
+  pointer of a gesture is a contact: down, move (the latest position of every finger down, at each
+  move event; the channel merges moves into 20 ms frames) and up, with the Android pointer id plus one
+  as its id (FreeRDP treats 0 as no contact), in remote desktop pixels: view pixels over the session
+  view's zoom, clamped to the desktop, as the pen and `SessionView.mapTouchEvent` map them, so a
+  zoomed view and a desktop smaller than the window come out right. At most ten contacts at once. The
+  gesture asks the scroll view not to take it, so no finger pans.
+- **No contact stays down on the host.** All contacts of the gesture in progress are cancelled
+  (UP | CANCELED) when Android cancels the gesture, when the window lets go of the session (Back, a
+  switch to another tab, the connection list, the window closing: `SessionWindow.unbind`), when the
+  window is hidden (`onStop`) and when the mode changes. When the input channel closes, the native side
+  cancels its contacts too, but only in the channel's own state (below): the host cannot be told through
+  a closed channel. The rest of a cancelled gesture does nothing; the next touch starts afresh. A session
+  that has ended is not told (it is gone).
+- **Fallback.** A gesture that begins while the host has no input channel open, or before the
+  session is connected, is left to SessionView's own handlers, which treat the touchscreen mode as
+  direct touch (`TouchModeSwitch.fingersAsDirectTouch`, so the one-finger drag scroll of `touch_drag`
+  applies too). The window says "This session takes no touch input: fingers work as in direct touch"
+  once per session, but not in the first 5 s after the connect (`SAY_AFTER_MS`): the channel opens a
+  moment after the connection, and some hosts close and reopen it about a second in. A gesture whose
+  channel closes half way is dropped, never turned into mouse buttons; the next touch takes the touch
+  path again once the channel is back.
+- **The native side** (`cpp/captantan_touch.c` and `.h`, new):
+  - It calls the channel's own interface (`TouchRawEvent` for down and move, `TouchEnd`, `TouchCancel`),
+    not FreeRDP's `freerdp_client_handle_touch`: without the channel that helper sends mouse events, and
+    its cancel is UPDATE | CANCELED, the cancel of a hovering contact ([MS-RDPEI] 3.1.1.1), which frees
+    neither its own slot nor the channel's (the channel frees a contact only once it has sent UP), so the
+    channel would send the cancelled contact every 20 ms for good.
+  - It shares `captantan_pen.c`'s note of the channel and its lock (`captantan_input_enter` /
+    `captantan_input_leave`), and its event type: a touch event is an `EVENT_TYPE_CAPTANTAN_PEN` event
+    whose action is `CAPTANTAN_INPUT_TOUCH`, which `captantan_pen_process_event` passes on. So
+    `android_event.c` gets no case of its own.
+  - **Timing.** The channel keeps one state per contact and sends every 20 ms, but, unlike the pen, it
+    guards touch itself: a contact whose waiting state has other flags is sent as a frame of its own
+    before the new state is stored (`rdpei_add_contact`). A tap (down, then up within milliseconds;
+    `TouchEnd` sends UPDATE then UP) goes out as three frames and no press is lost; moves with the same
+    flags merge; each finger has its own slot, so a quick change of fingers is one frame with several
+    contacts; a finger that lifts and a new one with the same Android id at once find the old slot, which
+    is sent as up before the new down. So touch needs nothing like the pen's `PEN_FLUSH_MS`.
+  - **A channel that closes.** The channel keeps contacts that are down across a close and would send
+    them again on the next channel the host opens. `captantan_pen.c`'s close handler (which runs before
+    FreeRDP's common one clears the interface) has `captantan_touch_channel_closing` cancel them through
+    the interface, and contacts of an older channel are then forgotten. That frees the channel's own
+    slots, so nothing is sent on the next channel. The host is not told: drdynvc
+    (`dvcman_channel_close`) runs the channel's `OnClose` before the `ChannelDisconnected` event, and
+    `rdpei_on_close` has already dropped the callback, so `rdpei_send_frame` drops the cancel's frame. The
+    host drops the contacts of a channel it closed itself (what each host does with them was not looked
+    at).
+  - **The host pausing touch input** ([MS-RDPEI] `SUSPEND_INPUT` / `RESUME_INPUT`). The channel hands
+    these to its interface's `SuspendTouch` and `ResumeTouch`, which FreeRDP's client code leaves unset.
+    `captantan_touch_channel_opened` (from `captantan_pen.c`'s open handler) sets them, and the
+    interface's `custom` pointer (unused for this channel elsewhere) to the session, to log them and
+    return `CHANNEL_RC_OK`; contacts are still sent during a pause. Added after the device run, for the
+    open item below; not run on a device.
+  - While the connection is not active (a reactivation), new contacts and moves are not sent; a lift or
+    a cancel of a contact that is down still is.
+- **The channel is asked for on every connection** (`PenInput.wantsChannel` returns true; was: only
+  with `pen_mode` = `pen`). It cannot be loaded into a running session, and the touchscreen mode can be
+  chosen from the bar at any time; with the channel loaded and nothing sent through it, fingers, a
+  mouse and a touchpad behave as without it (the pen package's run on the Windows host), and `pen`, the
+  default, already loaded it for nearly every connection. Rather that than a mode that works only after
+  a reconnect.
+- **The pen mode "always"** (`PenInput.Mode.ALWAYS`): the pen is a pen on every host that opened the
+  channel and whose protocol has pen events, whatever system it names: `PenInput.asPen` leaves out its
+  "says it is Windows" test. The native side needed no change (it only reports
+  `CAPTANTAN_PEN_STATE_WINDOWS`). For a host that starts injecting pens; on the GNOME host today the pen
+  then does nothing at all.
+- **Where events come from.** `PenInput` sets the session view's touch listener; it offers each event
+  to the pen first and then to `TouchscreenInput` (`onTouch(ev) || touchscreen.onTouch(ev)`), so a pen
+  stroke is never a touch, and SessionView is not edited. What neither takes goes on to SessionView's
+  `onTouchEvent`, as before.
+- **Settings** (`ConnectionPrefs`, "RDP options", "Touch input"; stored names permanent):
+
+  | Key | Values (stored names) | Default | Notes |
+  |---|---|---|---|
+  | `touch_mode` | `direct`, `touch_pointer`, `trackpad`, `touchscreen` | `direct` | `touchscreen` new in 8.4; also from the bar's input mode menu |
+  | `pen_mode` | `pen`, `scroll`, `always` | `pen` | `always` new in 8.4 |
+
+  The editor's note under the category (`captantan_touch_note`) and the help page (both languages)
+  describe the mode and "always a pen".
+- **Log** (tag `captantan.touch`, INFO; windows and sessions by number, no titles):
+  - `path: w<n> s<n>: fingers as touch (input channel)` or `fingers as in direct touch (not connected |
+    the host has no input channel open)`, whenever a session's path changes;
+  - one line per gesture sent as touch: `gesture: w<n> s<n>, <n> contact(s) (<n> at once), <ms> ms,
+    <n> moves, lifted | cancelled (Android cancelled the gesture | the input mode changed | the window
+    let go of the session | the window was hidden | the window shows another session) | dropped (the
+    input channel closed) | ended (the session ended)`. No line per move;
+  - native: `channel: the input channel closed with <n> contact(s) down, cancelled, session 0x...`
+    (cancelled in the channel's state; the host is not told);
+  - native, since after the device run (not run on a device): `channel: the host paused touch input,
+    session 0x...` and `channel: the host resumed touch input, session 0x...`;
+  - the fallback's message: `say: w<n> shows a message (touchscreen: w<n> s<n> <why>)` (`captantan.session`);
+  - `captantan.pen`'s connect line names both modes: `connect: bookmark <id>, pen mode <m>, touch mode
+    <m>: the input channel is asked for (/multitouch)`; the pen's path line adds `; pen mode always, the
+    host does not say it is Windows and may ignore pen events`; `captantan.trackpad`'s mode line for
+    `touchscreen` adds `fingers to the host as touch where it has the input channel, else direct touch`.
+- **Upstream files edited** (each marked `captantan fork`): `cpp/CMakeLists.txt` (the two new files),
+  `services/LibFreeRDP.java` (the comment of the `/multitouch` line; the line itself is the pen's). At a
+  merge: see the checklist under "Merging a new upstream release" (Pen input, Real touch).
+- Ours, changed: `PenInput.java` (`Mode.ALWAYS`, `asPen`, `wantsChannel`, the listener, `nativeState`
+  package-private), `captantan_pen.c` and `.h` (the shared event head, the lock for touch, the close
+  hook), `TouchMode.java` (`TOUCHSCREEN`), `TouchModeSwitch.java` (the fourth mode,
+  `fingersAsDirectTouch`), `TrackpadInput.java` (the fallback's direct touch path), `SessionWindow.java`
+  (owns the `TouchscreenInput`; `bind`, `unbind`, `onStop`), `captantan_strings.xml` in both
+  languages, the help pages, the new icon `captantan_ic_touchscreen`.
+- **What the hosts do** (from their source, before the run):
+  - **Windows** takes touch contacts as a touchscreen (Windows App's own path). With the channel's
+    default ready flags (`CS_READY` all on) it shows touch feedback.
+  - **GNOME Remote Desktop 49 or later** opens the channel and injects touch contacts through libei,
+    without their pressure, orientation or rectangle. Its pen callback drops every pen event ("Missing
+    libei-API to submit (multi-)pen events"); its "pen events yes" is only the flag
+    `SC_READY_MULTIPEN_INJECTION_SUPPORTED`, which it sets for every client. libei's main branch has
+    gained an `ei_stylus` interface that the host does not use yet.
+  - Before 49 GNOME has no input channel: the fallback.
+- **Device run** (2026-12-03, the owner's phone and tablet, both hosts, the build of run 46825466654 with
+  its SHA-256 checked on each device before and after; only the app's `captantan.*` log lines captured):
+
+  | Row | Device | Result |
+  |---|---|---|
+  | Windows, touchscreen: tap, double tap, long press (right click), one-finger scroll with inertia (browser, editor), pinch in an app that zooms, two-finger tap, drag a window by its title bar, select text, touch keyboard on a text field | phone, tablet | passed. The touch keyboard appears on a text field once Windows' "Show the touch keyboard" is set to Always (Windows counts the session's keyboard as attached); the help page says so. Once, in the first session, Windows ignored every touch for about 40 s after the mode was switched on from the bar (about 30 gestures, all handed to the channel, none refused) and took them after the mode was switched off and on; it did not come back in the same steps, in a session started in the mode, or for the rest of the run (see open items) |
+  | Windows, touchscreen: a mouse, the touchpad and the pen as before | tablet | passed (owner's report; mouse and touchpad clicks are not logged) |
+  | GNOME, touchscreen: tap, scroll in a GTK app and a browser, the overview's touch gestures, drag a window | phone, tablet | passed: two- and three-finger gestures reach the host. GNOME closed and reopened the input channel with its other channels as the session moved to a new connection after the login; touch carried on |
+  | Leaving mid-gesture (Back, the tab strip, the switcher): no finger left down | phone | passed on both hosts (the log: "cancelled (Android cancelled the gesture)", nothing left down on the host) |
+  | Mode switched from the bar in a running session | phone, tablet | passed |
+  | Desktop window and full screen; view zoomed or desktop smaller than the window before entering the mode | tablet | passed: desktop window and a window covering the display (the remote desktop resized to it and touch landed); the zoomed case on the owner's report |
+  | Fallback (a host without the channel) | none at hand | not run |
+  | Pen "always" on the GNOME host (expected: nothing); on Windows unchanged; back to the default | tablet | passed: on GNOME the strokes went as a pen (path "pen mode always, the host does not say it is Windows") and the host did nothing with them; back on the default the pen scrolls; on Windows unchanged (owner's report) |
+  | Daily path in direct touch | phone, tablet | passed |
+
+- **Open after the run:** the one time Windows ignored touch after the mode was switched on (above). The
+  build of the run did not log the host pausing touch input; since then the client logs each pause and
+  resume (`channel: the host paused touch input` / `resumed touch input`, `captantan.touch`). If it comes
+  back, those lines tell a pause by the host from touch that the host took and did nothing with. This
+  logging was added after the device run and has not been run on a device.
+
+- **Not in this package:** pressure, orientation and contact size of a finger (Android reports them;
+  GNOME drops them, Windows' use of them was not looked at); the `CS_READY` flags (touch visuals) are
+  FreeRDP's defaults; a pen as touch on a host without pens (the owner kept the pen unchanged); a way to
+  zoom or pan the local picture in this mode other than Reset zoom.
 
 ## Package and version scheme
 
@@ -3918,15 +4085,16 @@ compile check runs on the merge.
        mode menu on a device.
    - Pen input:
      - `LibFreeRDP.java` (`setConnectionInfo`): keep the `PenInput.wantsChannel` line that adds
-       `/multitouch`. If upstream starts passing `/multitouch` itself, or sends Android touch through the
-       input channel, drop the line and read "Pen input" above again: a host would then get touch and
-       pen events from two places.
+       `/multitouch` (since 8.4 for every connection). If upstream starts passing `/multitouch` itself,
+       or sends Android touch through the input channel, drop the line and read "Pen input" and "Real
+       touch" above again: a host would then get touch and pen events from two places.
      - `android_freerdp.c`: keep `captantan_pen_new(instance)` in `android_client_new` (anywhere after
        the context exists; it must run before the connection starts, since it subscribes to the channel
        events and has to come before the handlers `android_pre_connect` subscribes) and
        `captantan_pen_free(instance)` in `android_client_free`. `android_freerdp.h`: keep the
        `captantanPen` pointer. `android_event.c`: keep the include and the two cases, beside the
-       keyboard's and the display's. `cpp/CMakeLists.txt`: keep the two source lines.
+       keyboard's and the display's. `cpp/CMakeLists.txt`: keep the two source lines, and 8.4's two
+       (`captantan_touch.c` and `.h`).
      - `SessionView.java`: if upstream starts using `setOnTouchListener` or `setOnHoverListener` on the
        session view, or handles a stylus itself (tool type, button state, pressure), `PenInput` has to
        give way or be dropped: check what a pen does on a device.
@@ -3938,6 +4106,20 @@ compile check runs on the merge.
        gives pens the flush that touch contacts have, `PEN_FLUSH_MS` can go), `client/X11/xf_input.c` (the
        reference caller), and `libfreerdp/core/capabilities.c` (that the host's capability sets are kept
        in `FreeRDP_ReceivedCapabilityData`).
+   - Real touch (package 8.4): no upstream line of its own beyond `cpp/CMakeLists.txt` and the comment of
+     the `/multitouch` line. Library code it leans on, to read again if a merge touches it:
+     `channels/rdpei/client/rdpei_main.c` (`TouchRawEvent`, `TouchEnd` sending UPDATE then UP,
+     `TouchCancel` sending UP | CANCELED; `rdpei_add_contact` flushing a frame when a contact's flags
+     change, which is why touch needs no pacing of its own; `rdpei_add_frame` freeing a contact only
+     after UP; `rdpei_on_close` keeping contacts, which is why `captantan_touch.c` cancels them at the
+     close; `rdpei_recv_suspend_touch_pdu` / `rdpei_recv_resume_touch_pdu` calling the interface's
+  `SuspendTouch` / `ResumeTouch`, and nothing upstream setting those or the interface's `custom`, which
+  `captantan_touch.c` sets to log them), `channels/drdynvc/client/drdynvc_main.c` (`dvcman_channel_close`
+  running `OnClose` before `ChannelDisconnected`, why the host is not told of the cancel at a close), and
+  `client/common/client.c` (`freerdp_client_handle_touch`: if upstream fixes its cancel to
+     UP | CANCELED and stops falling back to a mouse mid-gesture, `captantan_touch.c` could use it). If
+     upstream's Android client starts handling fingers in the session view's touch listener or in
+     `dispatchTouchEvent`, check the touchscreen mode on a device.
    - Connection statistics (package 7.1):
      - `libfreerdp/codec/h264.h` (the `captantanCodecName` field at the end of `S_H264_CONTEXT`),
        `libfreerdp/codec/h264_mediacodec.c` (the `strncpy` after the "MediaCodec using" line, beside
@@ -4081,6 +4263,11 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
   (back on the bar), and the strings `setKeyboardCaptureEnabled`, `hasKeyboardCapture`, `key_capture`,
   `key capture ` and ` mechanism ` in the dex (4.2's scale button and icon are no longer asserted: the
   settings sheet's chip row `captantan_bar_settings_scale` is);
+- package 8.4 (real touch): `captantan/TouchscreenInput` and its native `nativeTouch` (in the dex and
+  exported), `captantan_touch.c` in the build, the touch listener's hook and the fallback's, the stored
+  values of `touch_mode` and `pen_mode` (whole arrays, permanent), `wantsChannel` asking on every
+  connection, the log strings of the device run (Java and native) and of the host pausing and resuming
+  touch input, and the resources;
 - upstream 3.34.x: `ACCESS_LOCAL_NETWORK` in the merged manifest and its request in the dex, the
   per-bookmark clipboard setting's key `bookmark.redirect_clipboard`, its `.rdp` key `redirectclipboard`
   and its string `settings_redirect_clipboard`;
