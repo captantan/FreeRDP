@@ -3741,19 +3741,24 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
     `SC_READY_MULTIPEN_INJECTION_SUPPORTED`, which it sets for every client. libei's main branch has
     gained an `ei_stylus` interface that the host does not use yet.
   - Before 49 GNOME has no input channel: the fallback.
-- **Device run** (to come; the owner's devices, both hosts):
+- **Device run** (2026-12-03, the owner's phone and tablet, both hosts, the build of run 46825466654 with
+  its SHA-256 checked on each device before and after; only the app's `captantan.*` log lines captured):
 
   | Row | Device | Result |
   |---|---|---|
-  | Windows, touchscreen: tap, double tap, long press (right click), one-finger scroll with inertia (browser, editor), pinch in an app that zooms, two-finger tap, drag a window by its title bar, select text, touch keyboard on a text field | phone, tablet | not run yet |
-  | Windows, touchscreen: a mouse, the touchpad and the pen as before | tablet | not run yet |
-  | GNOME, touchscreen: tap, scroll in a GTK app and a browser, the overview's touch gestures, drag a window | phone, tablet | not run yet |
-  | Leaving mid-gesture (Back, the tab strip, the switcher): no finger left down | either | not run yet |
-  | Mode switched from the bar in a running session | either | not run yet |
-  | Desktop window and full screen; view zoomed or desktop smaller than the window before entering the mode | tablet | not run yet |
+  | Windows, touchscreen: tap, double tap, long press (right click), one-finger scroll with inertia (browser, editor), pinch in an app that zooms, two-finger tap, drag a window by its title bar, select text, touch keyboard on a text field | phone, tablet | passed. The touch keyboard appears on a text field once Windows' "Show the touch keyboard" is set to Always (Windows counts the session's keyboard as attached); the help page says so. Once, in the first session, Windows ignored every touch for about 40 s after the mode was switched on from the bar (about 30 gestures, all handed to the channel, none refused) and took them after the mode was switched off and on; it did not come back in the same steps, in a session started in the mode, or for the rest of the run (see open items) |
+  | Windows, touchscreen: a mouse, the touchpad and the pen as before | tablet | passed (owner's report; mouse and touchpad clicks are not logged) |
+  | GNOME, touchscreen: tap, scroll in a GTK app and a browser, the overview's touch gestures, drag a window | phone, tablet | passed: two- and three-finger gestures reach the host. GNOME closed and reopened the input channel with its other channels as the session moved to a new connection after the login; touch carried on |
+  | Leaving mid-gesture (Back, the tab strip, the switcher): no finger left down | phone | passed on both hosts (the log: "cancelled (Android cancelled the gesture)", nothing left down on the host) |
+  | Mode switched from the bar in a running session | phone, tablet | passed |
+  | Desktop window and full screen; view zoomed or desktop smaller than the window before entering the mode | tablet | passed: desktop window and a window covering the display (the remote desktop resized to it and touch landed); the zoomed case on the owner's report |
   | Fallback (a host without the channel) | none at hand | not run |
-  | Pen "always" on the GNOME host (expected: nothing); on Windows unchanged; back to the default | tablet | not run yet |
-  | Daily path in direct touch | phone, tablet | not run yet |
+  | Pen "always" on the GNOME host (expected: nothing); on Windows unchanged; back to the default | tablet | passed: on GNOME the strokes went as a pen (path "pen mode always, the host does not say it is Windows") and the host did nothing with them; back on the default the pen scrolls; on Windows unchanged (owner's report) |
+  | Daily path in direct touch | phone, tablet | passed |
+
+- **Open after the run:** the one time Windows ignored touch after the mode was switched on (above). If it
+  comes back, capture the channel's messages from the host: the client does not log a suspend or resume
+  of touch input ([MS-RDPEI] `SUSPEND_INPUT`/`RESUME_INPUT`), and FreeRDP's client hands them to no one.
 
 - **Not in this package:** pressure, orientation and contact size of a finger (Android reports them;
   GNOME drops them, Windows' use of them was not looked at); the `CS_READY` flags (touch visuals) are
