@@ -651,7 +651,7 @@ jobs:
           for k in touchscreen captantan.touch 'fingers as touch (input channel)' 'fingers as in direct touch (' 'gesture: ' ' moves, ' 'the input channel closed' 'the input mode changed' 'the window let go of the session' 'the window was hidden' 'Android cancelled the gesture' 'touchscreen: ' ', touch mode ' 'pen mode always'; do
             grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' of real touch (8.4)"
           done
-          for s in captantan.touch 'contact(s) down, cancelled'; do
+          for s in captantan.touch 'contact(s) down, cancelled' 'the host paused touch input' 'the host resumed touch input'; do
             grep -qF -- "$s" "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string '$s' of real touch (8.4)"
           done
           echo "real touch: class, native, listener hook, fallback, stored values, channel always asked for, log strings and resources present"

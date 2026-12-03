@@ -32,15 +32,26 @@
  *
  * The channel keeps a contact that is down across a close (rdpei_on_close only drops its
  * callback) and would send it again on the next channel the host opens. So when the channel
- * closes, every contact still down is cancelled while its interface is still there
+ * closes, every contact still down is cancelled through its interface
  * (captantan_touch_channel_closing, from captantan_pen.c's close handler), and the contacts of an
- * older channel are forgotten.
+ * older channel are forgotten. The host is not told: drdynvc (dvcman_channel_close) runs the
+ * channel's OnClose before the ChannelDisconnected event, so the channel's callback is already
+ * gone and rdpei_send_frame drops the cancel's frame. The cancel only frees the channel's own
+ * slots, so nothing is sent on the next channel; the host drops the contacts of a channel it
+ * closed itself.
  *
  * While the connection is not active (a reactivation), new contacts and moves are not sent, but
- * a lift or a cancel of a contact that is down still is: no finger stays down on the host.
+ * a lift or a cancel of a contact that is down still is, while the channel is open.
+ *
+ * The host can pause and resume touch input ([MS-RDPEI] SUSPEND_INPUT and RESUME_INPUT). The
+ * channel hands those to its interface's SuspendTouch and ResumeTouch, which FreeRDP's client code
+ * leaves unset; this file sets them (captantan_touch_channel_opened) to log them, and nothing
+ * else: contacts are sent as before during a pause (added after the 8.4 device run, where Windows
+ * once ignored touch for about 40 s).
  *
  * Log: tag captantan.touch, INFO, written here directly: contacts cancelled because the channel
- * closed. One line per gesture comes from the Java side; no line per contact.
+ * closed, and the host pausing or resuming touch input. One line per gesture comes from the Java
+ * side; no line per contact.
  */
 
 #include <freerdp/config.h>
@@ -281,6 +292,33 @@ void captantan_touch_process_event(freerdp* inst, captantanTouch* touch, const A
 	}
 
 	captantan_input_leave(inst);
+}
+
+/* The channel thread, from rdpei_recv_pdu: log only. CHANNEL_RC_OK, as anything else fails the
+ * channel's receive. */
+static UINT captantan_touch_on_suspend(RdpeiClientContext* rdpei)
+{
+	TOUCH_INFO("channel: the host paused touch input, session %p", rdpei ? rdpei->custom : nullptr);
+	return CHANNEL_RC_OK;
+}
+
+static UINT captantan_touch_on_resume(RdpeiClientContext* rdpei)
+{
+	TOUCH_INFO("channel: the host resumed touch input, session %p", rdpei ? rdpei->custom : nullptr);
+	return CHANNEL_RC_OK;
+}
+
+void captantan_touch_channel_opened(freerdp* inst, RdpeiClientContext* rdpei)
+{
+	if (!rdpei)
+		return;
+
+	/* The interface lives as long as the channel's plugin, across channels the host closes and
+	 * opens again; setting the same values again is harmless. Nothing else in FreeRDP's client
+	 * code or this client sets these three for this channel. */
+	rdpei->custom = inst;
+	rdpei->SuspendTouch = captantan_touch_on_suspend;
+	rdpei->ResumeTouch = captantan_touch_on_resume;
 }
 
 void captantan_touch_channel_closing(freerdp* inst, captantanTouch* touch,

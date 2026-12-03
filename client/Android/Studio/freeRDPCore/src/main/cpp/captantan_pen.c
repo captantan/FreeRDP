@@ -26,7 +26,9 @@
  *
  * Touch (package 8.4, captantan_touch.c) goes through the same channel: its events are of this
  * file's event type (CAPTANTAN_INPUT_TOUCH) and are passed on, and it takes this file's lock
- * (captantan_input_enter). When the channel closes, its contacts are cancelled first.
+ * (captantan_input_enter). When the channel closes, its contacts are cancelled first, in the
+ * channel's own state (the host is not told: see captantan_touch.c); when it opens, its interface
+ * is set up to log the host pausing touch input.
  *
  * Log: tag captantan.pen, INFO, written here directly (not through WLog, so the lines do not
  * depend on the bookmark's debug level): the channel opened or closed, what the host offers, and
@@ -165,6 +167,9 @@ static void captantan_pen_on_channel_connected(void* context, const ChannelConne
 	pen->toldAbsent = FALSE;
 	LeaveCriticalSection(&pen->lock);
 
+	captantan_touch_channel_opened(afc->common.context.instance,
+	                               (RdpeiClientContext*)e->pInterface);
+
 	PEN_INFO("channel: the host opened the input channel (%s), session %p", e->name,
 	         (void*)afc->common.context.instance);
 }
@@ -183,7 +188,8 @@ static void captantan_pen_on_channel_disconnected(void* context,
 		return;
 
 	EnterCriticalSection(&pen->lock);
-	/* fingers down on the host are lifted while the channel's interface is still there */
+	/* the channel's OnClose has already run (drdynvc), so the host is not told; this frees the
+	 * channel's slots of fingers that were down, so nothing is sent on the next channel */
 	captantan_touch_channel_closing(afc->common.context.instance, pen->touch, afc->common.rdpei);
 	(void)InterlockedExchange(&pen->state, 0);
 	LeaveCriticalSection(&pen->lock);

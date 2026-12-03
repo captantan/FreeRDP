@@ -30,8 +30,13 @@ FREERDP_LOCAL void captantan_touch_free(captantanTouch* touch);
 FREERDP_LOCAL void captantan_touch_process_event(freerdp* inst, captantanTouch* touch,
                                                  const ANDROID_EVENT* event);
 
-/* The dynamic channel thread, with captantan_pen.c's lock held, when the input channel closes and
- * while its interface is still there: every contact that is down is cancelled. */
+/* The dynamic channel thread, when the host opens the input channel (captantan_pen.c's handler,
+ * before FreeRDP's common one): its interface logs the host pausing and resuming touch input. */
+FREERDP_LOCAL void captantan_touch_channel_opened(freerdp* inst, RdpeiClientContext* rdpei);
+
+/* The dynamic channel thread, with captantan_pen.c's lock held, when the input channel has closed
+ * (its callback is already gone, so the host is not told) and while its interface is still there:
+ * every contact that is down is cancelled, which frees the channel's slots for the next channel. */
 FREERDP_LOCAL void captantan_touch_channel_closing(freerdp* inst, captantanTouch* touch,
                                                    RdpeiClientContext* rdpei);
 

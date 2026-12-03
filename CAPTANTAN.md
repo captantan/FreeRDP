@@ -1888,8 +1888,9 @@ pen can be sent to the host as a pen.
   | `pen_mode` | `pen`, `scroll`, `always` | `pen` | `pen`: a pen where the host takes one, else as `scroll`. `scroll`: a pointer whose drag scrolls (until 8.4 the input channel was then not asked for). `always` (8.4): a pen on every host that opened the channel, whatever system it names |
 
 - **Log** (tag `captantan.pen`, INFO; windows and sessions by number, never by title):
-  - `connect: bookmark <id>, pen mode <pen|scroll>: the input channel is asked for (/multitouch) | is not
-    asked for`;
+  - `connect: bookmark <id>, pen mode <pen|scroll|always>, touch mode <mode>: the input channel is asked
+    for (/multitouch)` (since package 8.4 it names both modes and the channel is always asked for; before,
+    `pen mode <pen|scroll>: ... | is not asked for`);
   - from the native side `channel: the host opened the input channel (...)`, `channel: the input channel
     was closed`, `channel: input protocol <v>, features <f>, pen events <yes|no>, host system <name>
     (<major>/<minor>)`, `channel: the host has not opened the input channel`, and `pen registered: the
@@ -3652,9 +3653,10 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
 - **No contact stays down on the host.** All contacts of the gesture in progress are cancelled
   (UP | CANCELED) when Android cancels the gesture, when the window lets go of the session (Back, a
   switch to another tab, the connection list, the window closing: `SessionWindow.unbind`), when the
-  window is hidden (`onStop`), when the mode changes, and, on the native side, when the input channel
-  closes. The rest of a cancelled gesture does nothing; the next touch starts afresh. A session that
-  has ended is not told (it is gone).
+  window is hidden (`onStop`) and when the mode changes. When the input channel closes, the native side
+  cancels its contacts too, but only in the channel's own state (below): the host cannot be told through
+  a closed channel. The rest of a cancelled gesture does nothing; the next touch starts afresh. A session
+  that has ended is not told (it is gone).
 - **Fallback.** A gesture that begins while the host has no input channel open, or before the
   session is connected, is left to SessionView's own handlers, which treat the touchscreen mode as
   direct touch (`TouchModeSwitch.fingersAsDirectTouch`, so the one-finger drag scroll of `touch_drag`
@@ -3682,8 +3684,19 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
     is sent as up before the new down. So touch needs nothing like the pen's `PEN_FLUSH_MS`.
   - **A channel that closes.** The channel keeps contacts that are down across a close and would send
     them again on the next channel the host opens. `captantan_pen.c`'s close handler (which runs before
-    FreeRDP's common one clears the interface) has `captantan_touch_channel_closing` cancel them first;
-    contacts of an older channel are then forgotten.
+    FreeRDP's common one clears the interface) has `captantan_touch_channel_closing` cancel them through
+    the interface, and contacts of an older channel are then forgotten. That frees the channel's own
+    slots, so nothing is sent on the next channel. The host is not told: drdynvc
+    (`dvcman_channel_close`) runs the channel's `OnClose` before the `ChannelDisconnected` event, and
+    `rdpei_on_close` has already dropped the callback, so `rdpei_send_frame` drops the cancel's frame. The
+    host drops the contacts of a channel it closed itself (what each host does with them was not looked
+    at).
+  - **The host pausing touch input** ([MS-RDPEI] `SUSPEND_INPUT` / `RESUME_INPUT`). The channel hands
+    these to its interface's `SuspendTouch` and `ResumeTouch`, which FreeRDP's client code leaves unset.
+    `captantan_touch_channel_opened` (from `captantan_pen.c`'s open handler) sets them, and the
+    interface's `custom` pointer (unused for this channel elsewhere) to the session, to log them and
+    return `CHANNEL_RC_OK`; contacts are still sent during a pause. Added after the device run, for the
+    open item below; not run on a device.
   - While the connection is not active (a reactivation), new contacts and moves are not sent; a lift or
     a cancel of a contact that is down still is.
 - **The channel is asked for on every connection** (`PenInput.wantsChannel` returns true; was: only
@@ -3717,7 +3730,10 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
     <n> moves, lifted | cancelled (Android cancelled the gesture | the input mode changed | the window
     let go of the session | the window was hidden | the window shows another session) | dropped (the
     input channel closed) | ended (the session ended)`. No line per move;
-  - native: `channel: the input channel closed with <n> contact(s) down, cancelled, session 0x...`;
+  - native: `channel: the input channel closed with <n> contact(s) down, cancelled, session 0x...`
+    (cancelled in the channel's state; the host is not told);
+  - native, since after the device run (not run on a device): `channel: the host paused touch input,
+    session 0x...` and `channel: the host resumed touch input, session 0x...`;
   - the fallback's message: `say: w<n> shows a message (touchscreen: w<n> s<n> <why>)` (`captantan.session`);
   - `captantan.pen`'s connect line names both modes: `connect: bookmark <id>, pen mode <m>, touch mode
     <m>: the input channel is asked for (/multitouch)`; the pen's path line adds `; pen mode always, the
@@ -3756,9 +3772,11 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   | Pen "always" on the GNOME host (expected: nothing); on Windows unchanged; back to the default | tablet | passed: on GNOME the strokes went as a pen (path "pen mode always, the host does not say it is Windows") and the host did nothing with them; back on the default the pen scrolls; on Windows unchanged (owner's report) |
   | Daily path in direct touch | phone, tablet | passed |
 
-- **Open after the run:** the one time Windows ignored touch after the mode was switched on (above). If it
-  comes back, capture the channel's messages from the host: the client does not log a suspend or resume
-  of touch input ([MS-RDPEI] `SUSPEND_INPUT`/`RESUME_INPUT`), and FreeRDP's client hands them to no one.
+- **Open after the run:** the one time Windows ignored touch after the mode was switched on (above). The
+  build of the run did not log the host pausing touch input; since then the client logs each pause and
+  resume (`channel: the host paused touch input` / `resumed touch input`, `captantan.touch`). If it comes
+  back, those lines tell a pause by the host from touch that the host took and did nothing with. This
+  logging was added after the device run and has not been run on a device.
 
 - **Not in this package:** pressure, orientation and contact size of a finger (Android reports them;
   GNOME drops them, Windows' use of them was not looked at); the `CS_READY` flags (touch visuals) are
@@ -4094,7 +4112,11 @@ compile check runs on the merge.
      `TouchCancel` sending UP | CANCELED; `rdpei_add_contact` flushing a frame when a contact's flags
      change, which is why touch needs no pacing of its own; `rdpei_add_frame` freeing a contact only
      after UP; `rdpei_on_close` keeping contacts, which is why `captantan_touch.c` cancels them at the
-     close), and `client/common/client.c` (`freerdp_client_handle_touch`: if upstream fixes its cancel to
+     close; `rdpei_recv_suspend_touch_pdu` / `rdpei_recv_resume_touch_pdu` calling the interface's
+  `SuspendTouch` / `ResumeTouch`, and nothing upstream setting those or the interface's `custom`, which
+  `captantan_touch.c` sets to log them), `channels/drdynvc/client/drdynvc_main.c` (`dvcman_channel_close`
+  running `OnClose` before `ChannelDisconnected`, why the host is not told of the cancel at a close), and
+  `client/common/client.c` (`freerdp_client_handle_touch`: if upstream fixes its cancel to
      UP | CANCELED and stops falling back to a mouse mid-gesture, `captantan_touch.c` could use it). If
      upstream's Android client starts handling fingers in the session view's touch listener or in
      `dispatchTouchEvent`, check the touchscreen mode on a device.
@@ -4244,7 +4266,8 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
 - package 8.4 (real touch): `captantan/TouchscreenInput` and its native `nativeTouch` (in the dex and
   exported), `captantan_touch.c` in the build, the touch listener's hook and the fallback's, the stored
   values of `touch_mode` and `pen_mode` (whole arrays, permanent), `wantsChannel` asking on every
-  connection, the log strings of the device run (Java and native) and the resources;
+  connection, the log strings of the device run (Java and native) and of the host pausing and resuming
+  touch input, and the resources;
 - upstream 3.34.x: `ACCESS_LOCAL_NETWORK` in the merged manifest and its request in the dex, the
   per-bookmark clipboard setting's key `bookmark.redirect_clipboard`, its `.rdp` key `redirectclipboard`
   and its string `settings_redirect_clipboard`;
