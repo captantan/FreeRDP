@@ -10,8 +10,8 @@ maintainer decides otherwise, case by case.
 
 - **Branches:** `captantan` is the fork's default branch and the only one that is built. `master` mirrors
   upstream and is never built. Remotes: `origin` is the fork, `upstream` is `FreeRDP/FreeRDP`.
-- **Based on** upstream release `3.34.1`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01 (see
-  "Upstream 3.34.1 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
+- **Based on** upstream release `3.34.2`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01 and
+  `3.34.2` on 2026-12-08 (see "Upstream 3.34.1 merged" and "Upstream 3.34.2 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
   (`ACCESS_LOCAL_NETWORK`), arrived with `3.34.0`; the fork carries no upstream commit of its own now.
 - **Upstream changes come in only at upstream release tags**, never from upstream `master`.
 - **Who builds it:** releases are built and signed outside this repository, from a release tag of this fork.
@@ -353,7 +353,8 @@ session. Two rules: a session is shown in at most one window, and a window shows
   - A change of the remote clipboard is dropped and not replayed on attach (replaying could overwrite
     something copied on the device since). On attach the device's clipboard is sent to the session, as
     on every focus gain (since 3.34.1 only if the connection's "Redirect Clipboard" is on, and through
-    a new clipboard proxy when the window showed another session: see "Upstream 3.34.1 merged").
+    a new clipboard proxy when the window showed another session: see "Upstream 3.34.1 merged"). Since
+    3.34.2 a formatted (HTML) clip takes the same path both ways (see "Upstream 3.34.2 merged").
   - It is ended by the screen-off timer like every other session. That timer now also ends sessions
     that are still connecting; upstream's only disconnected connected ones.
 - **A late launch is dropped.** A bookmark is loaded off the UI thread. If its window was closed or given
@@ -3783,6 +3784,93 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   FreeRDP's defaults; a pen as touch on a host without pens (the owner kept the pen unchanged); a way to
   zoom or pan the local picture in this mode other than Reset zoom.
 
+**Upstream 3.34.2 merged** (2026-12-08; `3.34.1..3.34.2` is 264 files, +14876 / -1637, 8 of them in
+`client/Android`, all from "[client,android] copy HTML through the clipboard", upstream #14384)
+
+- **What upstream brought to the Android client: formatted text through the clipboard.**
+  - Server to device: when the server offers "HTML Format" beside text, `android_cliprdr.c` asks for the
+    HTML first, then the text, and calls the new `OnRemoteClipboardHtmlChanged(text, html)`;
+    `SessionActivity` writes one clip with both (`ClipboardManagerProxy.setClipboardHtml`,
+    `ClipData.newHtmlText`). Without HTML, text and images go as before.
+  - Device to server: a clip with an HTML part, or styled text without one (`coerceToHtmlText`), goes
+    through the new `onClipboardHtmlChanged(text, html)` and the native
+    `freerdp_send_clipboard_html_data`; the native side keeps the HTML beside the text
+    (`localHtml` in the context, the clipboard itself holds one format) and offers "HTML Format" in the
+    format list. A text or image clip clears it.
+  - `android_cliprdr_uninit` frees the HTML and now also sets `afc->clipboard` to null, which the
+    event loop's clipboard case already checks.
+- **What the fork added after the merge commit:** `SessionHost.OnRemoteClipboardHtmlChanged` (the new
+  `LibFreeRDP.UIEventListener` method; without it `SessionHost` does not compile) passes the call on with
+  `toWindowUi`, as `OnRemoteClipboardChanged` does. `SessionHost` is the only implementer of the
+  interface besides `SessionActivity`, and `SessionActivity` the only implementer of the proxy's
+  `OnClipboardChangedListener`.
+- **The fork's clipboard rules hold for HTML, decided after reading the fork's diff of each of the eight
+  files against `3.34.1`** (none of them has a fork edit in the clipboard path except the provider
+  authority in the proxy and `renewClipboard` in `SessionActivity`), so nothing else was changed:
+  - "Redirect Clipboard" off: both new `SessionActivity` methods check `isClipboardEnabled()`, as the
+    text ones do, and the session is started with `-clipboard`, so the channel is not loaded at all.
+  - No echo: the proxy writes the HTML clip with its own label `mLabel`, and the label test in
+    `onPrimaryClipChanged` runs before the item is read, so it covers HTML, text and images alike.
+  - `renewClipboard` (a window switched to another session): the new proxy has a new label and its
+    `getPrimaryClipManually` takes the same path, so a formatted clip copied in session A reaches
+    session B in the same window, as text does. Between two windows each proxy has its own label.
+  - A session no window shows: `toWindowUi` drops the server's HTML as it drops text (not replayed on
+    attach); on attach the device's clipboard, formatted or not, is sent as on every focus gain.
+  - Logging: the only new log line in the clipboard path is `WLog_WARN "SetEvent failed"` in
+    `android_cliprdr.c`; the new Java and native code prints no clipboard content. Unchanged and
+    older than the fork: `send_clipboard_data: (%s)` in `android_freerdp.c` prints plain text at
+    WLog's DEBUG level, which the app does not enable (WLog's default is WARN; nothing in
+    `client/Android` sets `WLOG_LEVEL`). The new HTML native has no such line.
+- **Non-Android changes that reach the client, read:**
+  - Transport (#14360): a blocking write that makes no progress for `TcpAckTimeout` (9 s by default,
+    the app does not change it) now fails and tears the connection down through the normal error
+    path, instead of holding the session thread for good on a half-dead connection (the peer's
+    receive window stuck at zero, no reset). On the phone that is a network change that the TCP
+    stack does not notice; the session now drops and reconnects. The fork's IO callbacks (7.1 wraps
+    `TCPConnect` and `TransportDisconnect`) are not on this path.
+  - OpenH264 (#14416): the version check moved to cover the decoder too, but it is compiled only with
+    `WITH_OPENH264_LOADING` (off by default; the fork links `libopenh264.so`, which the compile check
+    asserts), so nothing changes here. MediaCodec is still tried first.
+  - Channel lock (#14444, #14466): `freerdp_channels_data` now holds `channelsLock` while a static
+    channel's receive callback runs (and #14466 releases it on a channel without open data). Without
+    `WITH_RDPEUDP` (off in the fork) that lock is taken only there and when a channel is loaded, both
+    on the session thread, and not on the write path. The fork's locks in `captantan_pen.c`,
+    `captantan_disp.c` and `captantan_stats.c` (`captantan_touch.c` has none) guard their own state;
+    the pen's is also held around its sends on the input channel, and the write path takes no
+    `channelsLock`. The other way round, no fork callback runs under `channelsLock`: the input and
+    display channels are dynamic, and `drdynvc` hands static channel data to its own thread before
+    any of their callbacks run. So there is no lock order between them. For the record,
+    upstream's `channel_clear_bridge` takes `dataLock` then `channelsLock`, the reverse of the data path,
+    but both are under `WITH_RDPEUDP` only.
+  - Sound: `rdpsnd_main.c` marks the device closed before a format change tears it down (a failed
+    reopen no longer leaves a stale "open" state) and closes the device on `CHANNEL_EVENT_DETACHED`
+    (a session taken over by another instance; the Android client does not detach). The ALSA, Pulse
+    and WinMM fixes are not built for Android. Microphone (`audin_main.c`): the device is tried with
+    the negotiated channel count, then stereo, then mono, and the frames per read are capped at one
+    second (10 ms before the server gave a size), which shortens a blocking AAudio/OpenSL ES read at a
+    close; a failure to find a format is now logged. The FFmpeg DSP fix (16-bit PCM is signed) does not
+    apply (FFmpeg off).
+  - Also read where the fork's code leans on it: `connection.c`'s `rdp_client_reconnect` now reconnects
+    the channels also when `freerdp_connect` retried a lost connection before `PostConnect` (display
+    control sees an ordinary channel close and open); `h264.h` gained two encoder fields in the middle
+    of `S_H264_CONTEXT`, the fork's `captantanCodecName` is still last; `drdynvc` caps the version it
+    answers at 3; `gfx.c` passes the surface size to the planar decoder; the persistent GFX cache's
+    slots are one-based (only with a persistent cache, which Android does not turn on); `tcp.c`'s
+    change is in the multi-address connect (remote assistance), not a bookmark's connect.
+    `rdpgfx_stats_*`, `timer.c`, `disp_main.c`, `rdpei_main.c`, `capabilities.c`, `autodetect.c`,
+    `transport_io.h`, `h264_mediacodec.c` and `keycode.c` are unchanged.
+  - `cmake/`, `client/Android/cmake/` and `.github/workflows/`: only `GetProjectVersion.cmake`
+    (`3.34.2`); no dependency version changed, so `assets/captantan_notices.html` stays. No new or
+    changed upstream workflow; `gh workflow list -a` shows the upstream workflows still disabled
+    except CodeQL.
+- **Security advisories:** the 100 newest in upstream's list were read on 2026-12-08; none has a patched
+  version newer than `3.34.0`, so 3.34.2 fixes no published advisory.
+- **Conflicts:** none. The merge commit holds only the merge; the `captantan fork` marks and the set of
+  files that differ from upstream are the same before and after (step 6). No database migration.
+- **Native version string:** `3.34.2` (hard-coded upstream, as since 3.34.0).
+- **Version:** `3.34.2-captantan.1` / `3340201`.
+- **Device run:** see the pull request; recorded here once run.
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -3844,7 +3932,10 @@ compile check runs on the merge.
 
    Before merging, read upstream's Android diff (`git diff <old tag> <new tag> -- client/Android`) and,
    for each file in it, the fork's own diff (`git diff <old tag> captantan -- <file>`). Also
-   `git diff <old tag> <new tag> --stat -- .github/workflows cmake client/Android/cmake`.
+   `git diff <old tag> <new tag> --stat -- .github/workflows cmake client/Android/cmake`, and compare
+   upstream's new CMake options with `CMAKE_ARGUMENTS` in `release.properties` (an upstream change
+   may sit behind an option the fork does not set, as 3.34.2's OpenH264 version check does behind
+   `WITH_OPENH264_LOADING`).
 2. `git checkout captantan && git pull --ff-only origin captantan`, then a branch for the merge.
 3. `git merge --no-ff 3.34.0` (the tag, never `upstream/master`). A release tag is always a descendant of the
    previous one, so this is an ordinary merge. An upstream commit the fork cherry-picked merges cleanly
@@ -3859,7 +3950,16 @@ compile check runs on the merge.
    - `freeRDPCore/src/main/AndroidManifest.xml`, `ClipboardImageProvider.java`, `ClipboardManagerProxy.java`:
      keep the authority following the application ID. Keep `renewClipboard` in `SessionActivity`'s
      `windowPorts.setSession` while the proxy ignores clips by a per-instance label (3.34.1); if upstream
-     ties the label to the session instead, drop it.
+     ties the label to the session instead, drop it. A new clipboard path upstream adds (3.34.2: HTML)
+     must keep the fork's rules: `SessionActivity` reads and writes the device's clipboard only if
+     `isClipboardEnabled()`, every clip the proxy writes carries `mLabel` (so it is not sent back), a
+     server-side change reaches the window through `SessionHost.toWindowUi` (dropped while no window
+     shows the session), and no log line prints clipboard content (grep the new lines of the
+     clipboard files for `Log.`, `WLog_` and `printf`).
+   - A new JNI native or Java callback in upstream's Android client (3.34.2:
+     `freerdp_send_clipboard_html_data`, `OnRemoteClipboardHtmlChanged`) is found by name at run
+     time, so a mismatch compiles and fails only on a device: add the export and the callback's name
+     and signature to the compile check's assertions.
    - `data/AppDatabase.java` (upstream's Room schema): a new migration merges cleanly. Read it: it must
      keep existing rows (the owner's devices hold real bookmarks), and the fork has no column of its own
      (rule 5). Write in this file what a downgrade does, and keep the newest migration in a rollback
@@ -4271,6 +4371,11 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
 - upstream 3.34.x: `ACCESS_LOCAL_NETWORK` in the merged manifest and its request in the dex, the
   per-bookmark clipboard setting's key `bookmark.redirect_clipboard`, its `.rdp` key `redirectclipboard`
   and its string `settings_redirect_clipboard`;
+- upstream 3.34.2 (HTML through the clipboard): the native `freerdp_send_clipboard_html_data` exported
+  from `libfreerdp-android.so` and named in the dex, the callback `OnRemoteClipboardHtmlChanged` and its
+  signature in the native library and the dex, `SessionHost` passing it on with `toWindowUi`, both of
+  `SessionActivity`'s HTML methods behind `isClipboardEnabled()`, and the proxy writing HTML clips
+  with its label (source lines, not comments);
 - before the build, the step "Check the translations" (package 8.2,
   `.github/captantan/check_translations.py`): every shipped language complete, format arguments
   equal, no name twice, the locale config exactly the shipped languages; in the release APK the
