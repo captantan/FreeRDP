@@ -3869,7 +3869,19 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   files that differ from upstream are the same before and after (step 6). No database migration.
 - **Native version string:** `3.34.2` (hard-coded upstream, as since 3.34.0).
 - **Version:** `3.34.2-captantan.1` / `3340201`.
-- **Device run:** see the pull request; recorded here once run.
+- **Device run** (2026-12-16, the check's `rdp-preview-apk` of `71166283a`, phone; its SHA-256 on the
+  device checked against the artifact before and after; nothing captured, no log taken):
+
+  | Row | Windows host | GNOME Remote Desktop host |
+  |---|---|---|
+  | Plain text, phone to session and session to phone | pass | pass |
+  | Formatted text both ways, formatting kept | pass | pass |
+  | Copy in one session, paste in another (the `renewClipboard` path) | pass | pass |
+  | "Redirect Clipboard" off: nothing passes | pass | pass (met first by accident: a paste "failed" on a connection that had it off) |
+  | Connect | pass | pass |
+  | Touchscreen mode: tap, drag, scroll | pass | pass |
+
+  All results are the owner's word ("it all worked").
 
 ## Package and version scheme
 
