@@ -655,6 +655,23 @@ jobs:
             grep -qF -- "$s" "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string '$s' of real touch (8.4)"
           done
           echo "real touch: class, native, listener hook, fallback, stored values, channel always asked for, log strings and resources present"
+          # Upstream 3.34.2: formatted (HTML) text through the clipboard. The native and the
+          # callback are found by name at run time; SessionHost must pass the server's HTML on to
+          # the window as it does plain text, and the window must keep both directions behind the
+          # per-bookmark "Redirect Clipboard".
+          P=freeRDPCore/src/main/java/com/freerdp/freerdpcore
+          for k in freerdp_send_clipboard_html_data OnRemoteClipboardHtmlChanged onClipboardHtmlChanged; do
+            grep -qaF -- "$k" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the string '$k' (upstream 3.34.2, HTML clipboard)"
+          done
+          grep -Eq " FUNC +GLOBAL +DEFAULT +[0-9]+ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1html_1data\$" "$RUNNER_TEMP/android-dynsyms.txt" || fail "libfreerdp-android.so does not export freerdp_send_clipboard_html_data"
+          for s in OnRemoteClipboardHtmlChanged '(JLjava/lang/String;Ljava/lang/String;)V'; do
+            grep -qF -- "$s" "$RUNNER_TEMP/android-strings.txt" || fail "libfreerdp-android.so lacks the string '$s' (upstream 3.34.2, HTML clipboard)"
+          done
+          grep -qF 'toWindowUi(ui -> ui.OnRemoteClipboardHtmlChanged(text, html));' "$F/SessionHost.java" || fail "SessionHost no longer passes the server's HTML clipboard on to the window"
+          awk '/public void OnRemoteClipboardHtmlChanged\(/,/^\t}/' "$P/presentation/SessionActivity.java" | grep -qF 'if (isClipboardEnabled())' || fail "SessionActivity.OnRemoteClipboardHtmlChanged no longer follows Redirect Clipboard"
+          awk '/public void onClipboardHtmlChanged\(/,/^\t}/' "$P/presentation/SessionActivity.java" | grep -qF 'if (session != null && isClipboardEnabled())' || fail "SessionActivity.onClipboardHtmlChanged no longer follows Redirect Clipboard"
+          grep -qF 'ClipData.newHtmlText(mLabel, ' "$P/utils/ClipboardManagerProxy.java" || fail "ClipboardManagerProxy no longer labels the HTML clips it writes (they would be sent back to the server)"
+          echo "upstream 3.34.2: HTML clipboard native, callback, SessionHost forwarding, Redirect Clipboard and the clip label present"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

@@ -790,6 +790,12 @@ public final class SessionHost implements LibFreeRDP.UIEventListener, GlobalApp.
 		toWindowUi(ui -> ui.OnRemoteClipboardChanged(data));
 	}
 
+	@Override public void OnRemoteClipboardHtmlChanged(String text, String html)
+	{
+		// Upstream 3.34.2: formatted text from the server. As OnRemoteClipboardChanged.
+		toWindowUi(ui -> ui.OnRemoteClipboardHtmlChanged(text, html));
+	}
+
 	@Override public void OnRemoteClipboardImageChanged(byte[] data)
 	{
 		toWindowUi(ui -> ui.OnRemoteClipboardImageChanged(data));

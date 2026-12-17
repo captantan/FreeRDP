@@ -188,6 +188,9 @@ public class LibFreeRDP
 
 	private static native boolean freerdp_send_clipboard_data(long inst, String data);
 
+	private static native boolean freerdp_send_clipboard_html_data(long inst, String text,
+	                                                               String html);
+
 	private static native boolean freerdp_send_clipboard_image_data(long inst, byte[] data,
 	                                                                String mimeType);
 
@@ -651,6 +654,11 @@ public class LibFreeRDP
 		return freerdp_send_clipboard_data(inst, data);
 	}
 
+	public static boolean sendClipboardHtmlData(long inst, String text, String html)
+	{
+		return freerdp_send_clipboard_html_data(inst, text, html);
+	}
+
 	public static boolean sendClipboardImageData(long inst, byte[] data, String mimeType)
 	{
 		return freerdp_send_clipboard_image_data(inst, data, mimeType);
@@ -814,6 +822,16 @@ public class LibFreeRDP
 			uiEventListener.OnRemoteClipboardChanged(data);
 	}
 
+	private static void OnRemoteClipboardHtmlChanged(long inst, String text, String html)
+	{
+		SessionState s = GlobalApp.getSession(inst);
+		if (s == null)
+			return;
+		UIEventListener uiEventListener = s.getUIEventListener();
+		if (uiEventListener != null)
+			uiEventListener.OnRemoteClipboardHtmlChanged(text, html);
+	}
+
 	private static void OnRemoteClipboardImageChanged(long inst, byte[] data)
 	{
 		SessionState s = GlobalApp.getSession(inst);
@@ -970,6 +988,8 @@ public class LibFreeRDP
 		void OnGraphicsResize(int width, int height, int bpp);
 
 		void OnRemoteClipboardChanged(String data);
+
+		void OnRemoteClipboardHtmlChanged(String text, String html);
 
 		void OnRemoteClipboardImageChanged(byte[] data);
 
