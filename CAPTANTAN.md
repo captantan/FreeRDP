@@ -10,8 +10,9 @@ maintainer decides otherwise, case by case.
 
 - **Branches:** `captantan` is the fork's default branch and the only one that is built. `master` mirrors
   upstream and is never built. Remotes: `origin` is the fork, `upstream` is `FreeRDP/FreeRDP`.
-- **Based on** upstream release `3.34.2`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01 and
-  `3.34.2` on 2026-12-08 (see "Upstream 3.34.1 merged" and "Upstream 3.34.2 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
+- **Based on** upstream release `3.35.0`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01,
+  `3.34.2` on 2026-12-08 and `3.35.0` on 2026-12-19 (see "Upstream 3.34.1 merged", "Upstream 3.34.2
+  merged" and "Upstream 3.35.0 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
   (`ACCESS_LOCAL_NETWORK`), arrived with `3.34.0`; the fork carries no upstream commit of its own now.
 - **Upstream changes come in only at upstream release tags**, never from upstream `master`.
 - **Who builds it:** releases are built and signed outside this repository, from a release tag of this fork.
@@ -36,8 +37,9 @@ maintainer decides otherwise, case by case.
 7. Leave upstream's 16 workflow files in `.github/workflows/` untouched (so merges never conflict on them) and
    keep them disabled in the fork's Actions settings, except CodeQL, which the owner keeps active (decided
    2026-12-01). GitHub lists a workflow only after its first run, and only a listed one can be disabled:
-   `clang-tidy`, `clang-tidy-post`, `fuzzing` and `timezone-update` had never run at 3.34.1 (the last two
-   have monthly schedules); disable each once it shows up. After each upstream merge, `gh workflow list -a -R
+   `clang-tidy`, `clang-tidy-post` and `fuzzing` (which has a monthly schedule) have never run as of
+   3.35.0; disable each once it shows up (`timezone-update` did, and was disabled on the owner's word on
+   2026-12-16). After each upstream merge, `gh workflow list -a -R
    captantan/FreeRDP` shows whether a new one arrived; disable it with `gh workflow disable <file> -R
    captantan/FreeRDP`.
 
@@ -242,7 +244,7 @@ The diagnostics that measured this (formats, volume values, and peak and RMS of 
 volume scaling every two seconds, in logcat) are the first commit of pull request 8 in this repository,
 reverted by the second: cherry-pick it onto a branch to measure again.
 
-**Hard-coded identifiers checked at 3.33.1 and again at 3.34.1** (repeat this check after each merge, step 5 below): the only
+**Hard-coded identifiers checked at 3.33.1, 3.34.1 and 3.35.0** (repeat this check after each merge, step 5 below): the only
 two that collided were the clipboard authority (above) and the application ID. Left alone on purpose:
 `android:taskAffinity="com.freerdp.session"` (tasks are not shared between apps with different UIDs),
 the notification channel ID `rdp_print` (per app), and the activity and service class names (namespace, not
@@ -788,9 +790,10 @@ bookmark editor has a new entry, "RDP options", at the end of its "Settings" cat
 - `BookmarkActivity.java` (edited, one line in `MainFragment.onCreatePreferences`):
   `ConnectionOptions.addTo(this)` adds the entry. `bookmark_settings.xml` is not edited.
 - `HomeViewModel.java` (edited, one line in `deleteBookmark`): `ConnectionPrefs.forget` removes a deleted
-  bookmark's settings. Deleting is the only path that removes a bookmark, and the editor the only one that
-  creates one; it writes the whole entry on the first save, so a new bookmark never inherits an old entry
-  even if the database were recreated and its IDs started again.
+  bookmark's settings. Deleting is the only path that removes a bookmark. Two create one: the editor,
+  which writes the whole entry on the first save, and since 3.35.0 upstream's backup import, which first
+  removes every entry whose ID no bookmark has (`ConnectionPrefs.keepOnly`). So a new bookmark never
+  inherits an old entry even if the database were recreated and its IDs started again.
 
 **Adding a per-connection setting (later packages).** In `ConnectionPrefs`: declare the field (an `EnumField`
 of an enum implementing `ConnectionPrefs.Stored`, with permanent stored names, or an `IntField` with a range),
@@ -3233,7 +3236,7 @@ are new files beside them, one per English source:
 | English | Translation |
 |---|---|
 | `freeRDPCore/src/main/res/values/captantan_strings.xml` (the fork) | `freeRDPCore/src/main/res/values-<lang>/captantan_strings.xml` |
-| `freeRDPCore/src/main/res/values/strings.xml` (upstream) | `freeRDPCore/src/main/res/values-<lang>/captantan_upstream_strings.xml`: only the names upstream's `values-<lang>/strings.xml` lacks (for Italian, which upstream does not ship, all of them) |
+| `freeRDPCore/src/main/res/values/strings.xml` (upstream) | `freeRDPCore/src/main/res/values-<lang>/captantan_upstream_strings.xml`: only the names upstream's `values-<lang>/strings.xml` lacks (for Italian all but nine, the backup's, which upstream has since 3.35.0) |
 | `aFreeRDP/src/main/res/values/strings.xml` (the app's overrides) | `aFreeRDP/src/main/res/values-<lang>/captantan_strings.xml` |
 
 The app module's overrides (`accessibility_keyboard_label`, which names the app) are translated in
@@ -3883,6 +3886,107 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
 
   All results are the owner's word ("it all worked").
 
+**Upstream 3.35.0 merged** (2026-12-19; a feature release: `3.34.2..3.35.0` is 428 files, +39389 / -4861,
+19 of them in `client/Android`)
+
+- **A merge from a side line.** `3.34.2` is not an ancestor of `3.35.0` (`3.34.1` is): the two share
+  `ef7ef2b4e`, 3.34.2 has 236 commits of its own and 3.35.0 has 756. All but three of the 236 have a
+  twin with the same patch in 3.35.0, and those three are there with other context (`8cb6d5157`,
+  `bd6e2efb0`, `ecf5a2be9`). Git's own merge stopped on 42 files, 36 of which the fork never touched, and
+  would have kept 3.34.2's lines silently in two more: `libfreerdp/utils/channel_pdu_tracker.c` (the
+  "fragmented PDU checks", which 3.35.0 has **reverted**, `ad1dbac0a`) and
+  `libfreerdp/codec/test/TestFreeRDPCodecH264.c` (a test called twice). So the tree was built by the rule
+  now in step 3 of "Merging a new upstream release". For each of the 236 commits, the lines missing
+  from 3.35.0 were looked up: each was reworked by a later commit, none is lost.
+- **Proof, on the merge commit:** the files that differ from `3.35.0` are the same 227 that differed from
+  `3.34.2`; the `captantan fork` marks are the same; the fork's diff of each upstream file it edits is
+  the same but for two places: the core manifest (below) and the two lines of `SessionActivity` the
+  fork takes out (upstream put a null check around `GlobalApp.freeSession`, which the fork does not
+  call). Five hunks needed a hand: the core manifest's `configChanges`, an import in
+  `ApplicationSettingsActivity`, that `freeSession`, the image clip in `ClipboardManagerProxy` (the
+  fork's authority, upstream's new `setPrimaryClip` wrapper) and `h264.h` (the fork's field stays last).
+- **New: an encrypted backup of the connections** (Settings, "Backup & Restore"; upstream #14491,
+  #14541). It writes every field of every saved connection, passwords included, to one file through
+  the system's file picker, encrypted with a password the user types (AES-256-GCM, the key from
+  PBKDF2-HMAC-SHA256 with 600000 rounds). An import adds the connections the list does not have
+  (label, host, port and user name all equal means it has it) as new rows; a file of a newer
+  database version is refused. The file can be read by upstream's app, and its texts say aFreeRDP.
+  - **What a backup does not have:** everything the fork keeps by bookmark ID in
+    `captantan_connection_prefs` (rule 5): graphics mode, remote scale, key capture, the session bar's
+    mode, edge, opacity and full-screen switch, touch mode, pointer speed, scroll and drag, pen mode,
+    and the last window bounds. An imported connection has a new ID, so it starts with the
+    defaults. Also not in it: the app's settings, accepted certificates (by host, not by ID), the quick
+    connect history and the launcher's pinned shortcuts (they hold the old ID; one whose connection is
+    gone opens the connection list). Whether a later package adds the fork's settings is the owner's decision.
+    Both help pages say what the file holds.
+  - **No setting reaches the wrong connection.** IDs are `AUTOINCREMENT` and never used again within a
+    database; but `AppDatabase` deletes a file it cannot open and starts a new one at 1, while the
+    fork's preferences stay, and the time after that is when a backup is imported. Hence
+    `ConnectionPrefs.keepOnly` before the insert. The preferences are the only store of the fork on the
+    device keyed by bookmark ID; tabs, the switcher and the window registry hold IDs only while the
+    process lives.
+  - **The password dialog is the fork's** (`captantan/BackupPasswordDialog.java`,
+    `layout/captantan_backup_password_dialog.xml`): Material 3 fields as in `CredentialsDialog`,
+    mistakes said at the field, and it comes back after a rotation or an unfolding, with empty fields
+    (they are out of the saved state). Upstream's is lost then and leaves the picker's empty file. The
+    screen itself needs nothing: `SettingsStyle` and the theme's `alertDialogTheme` cover it.
+  - **Logs.** Upstream logged the exception of a failed check or import. A `JSONException` quotes what
+    it could not parse: the file the user picked, or the decrypted bookmarks. The fork logs its class.
+    The other new lines (export failed, the empty file not deleted) have the provider's error and the
+    document's URI, no content.
+- **Session window, `configChanges`:** upstream adds `uiMode`, `fontScale`, `layoutDirection` (the fork had
+  them since 3.2) and `locale`. The fork leaves `locale` out: its window builds its texts once, and
+  recreating it for a new language costs nothing but the on-screen keyboard and the zoom, since
+  sessions outlive their window. Light, dark and font size change without a recreation as before.
+- **Other Android changes, taken as they are:** `.rdp` links with `http` and `https` are no longer offered
+  to the app (no feature of the fork used them); gateway user, domain and password are escaped and
+  `/app:` values quoted in `LibFreeRDP` (the fork adds no argument with text a user typed); a clip too
+  large for Android is logged and dropped instead of a crash, in a wrapper that all three writes use,
+  with the proxy's label; Java strings are made with `NewStringUTF` (emoji from the host; the fork's
+  native code already did); an `.rdp` file that cannot be read says so and closes the editor.
+- **New channels that the Android client loads: keyboard, mouse and the cursor may leave the main
+  channel.** `rdpeci` (Core Input, [MS-RDPECI]) and `rdpemsc` (Mouse Cursor, [MS-RDPEMSC]) are built by
+  default and loaded when `SupportMultitransportUdp` is set, which is its default, also in a build
+  without UDP like this one. A host that opens them (upstream: Windows 11 and Server 2022 23H2 and
+  later) then gets keyboard and mouse events on a dynamic channel over the same TCP connection;
+  before it opens, after it closes and when a send fails they go on the main channel as before.
+  The events are made by the same code (`fastpath.c` hands them over at the end), so
+  `captantan_keyboard.c`, the trackpad and direct touch need nothing. Cursor updates are handed to the
+  session thread (`rdp_defer`), where the Java callbacks have always run. Touch and pen stay on
+  `rdpei`, which is unchanged, as are `disp_main.c`, `timer.c`, `autodetect.c`, `capabilities.c` and
+  `freerdp_client_handle_pen`/`_touch`. Log: `keyboard and mouse input now go on a dynamic channel`,
+  `pointer updates now come on a dynamic channel`. `/multitransport:tcp-only` would turn both off.
+- **H.264:** the decoder's picture is read in place. `h264_mediacodec.c` still asks for planar output;
+  a decoder that answers with NV12 (older OMX ones) is converted directly instead of being split into
+  I420 first, some vendor formats are known by name, a tiled one is refused with an error. More than
+  1080 region rectangles in a frame are accepted up to a bound (Windows Server sends them). The SPS
+  rewriting is for encoders (camera redirection). MediaCodec is still before OpenH264, and the fork's
+  two log lines and the codec name are where they were.
+- **Statistics panel:** upstream's channel counts decoded, failed and empty pictures and decode times per
+  codec, after the counters the panel reads, whose order is unchanged (`captantan_stats.c` checks it by
+  name). Upstream's new `rdpgfx_stats_decoder_backend` says "MediaCodec", not which codec, so the fork's
+  addition stays. Decode times are there for a later package.
+- **Graphics channel:** graphics commands before the server's Caps Confirm are ignored, and a confirm of a
+  version that was not offered is an error. The 11.x capability sets need `WITH_GFX_AZURE` (off).
+- **RD Gateway:** 3.35.0 keeps the gateway connection when a broker redirects the session, but only while
+  the transport's disconnect callback is upstream's own. The statistics wrap it (7.1), so the fork
+  connects to the gateway again, as every version before did. Not changed: there is no gateway here to
+  test with.
+- **PubSub** calls handlers through a typed invoker; their order, which pen, touch, display and statistics
+  rely on, is the order of subscription as before.
+- **Options and versions:** no new CMake option concerns this build (`WITH_RDPEAR_INPROC_FALLBACK`,
+  `WITH_CLIPRDR_FILE_WIN32`, `WITH_LSA4POSIX`; libsmb2 is optional and not there), no dependency
+  version changed and nothing new is packaged, so `assets/captantan_notices.html` stays. The two new
+  MPL-2.0 files (`BackupViewModel.java`, `BackupCrypto.java`) are under its line about the client's own
+  sources. The new channel `rdaccess` (speech and braille relay) is off by default and not built.
+- **Workflows:** no new file; `abi-checker` and `emscripten` changed, both disabled here. Active on
+  2026-12-19: `captantan-android` and CodeQL.
+- **Security advisories:** the 100 newest were read on 2026-12-19; none has a patched version newer than
+  `3.34.0`.
+- **No database migration** (`DB_VERSION` stays 19). **Version:** `3.35.0-captantan.1` / `3350001`; the
+  native library says `3.35.0`.
+- **Device run:** not done yet when this was written.
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -3949,8 +4053,33 @@ compile check runs on the merge.
    may sit behind an option the fork does not set, as 3.34.2's OpenH264 version check does behind
    `WITH_OPENH264_LOADING`).
 2. `git checkout captantan && git pull --ff-only origin captantan`, then a branch for the merge.
-3. `git merge --no-ff 3.34.0` (the tag, never `upstream/master`). A release tag is always a descendant of the
-   previous one, so this is an ordinary merge. An upstream commit the fork cherry-picked merges cleanly
+3. `git merge --no-ff 3.34.0` (the tag, never `upstream/master`). Check first whether the new tag contains
+   the previous one:
+
+   ```bash
+   git merge-base --is-ancestor <old tag> <new tag> && echo "ordinary merge"
+   ```
+
+   If it does, this is an ordinary merge. **If it does not** (a point release can come from its own
+   branch: `3.35.0` does not contain `3.34.2`, both carry the same fixes as different commits), git
+   merges from an older base: it stops on files the fork never touched, and where it does not stop it
+   can keep lines of the old release that the new one changed or took back, without a word. Then do not
+   resolve by hand file by file, but build the result from the rule "the new tag plus the fork's edits":
+   - `git merge --no-ff --no-commit <new tag>`.
+   - Every path the fork does not change (not in `git diff --name-only <old tag> captantan`): the new
+     tag's version whole (`git checkout <new tag> -- <path>`, or `git rm` if the tag has no such file),
+     also for the files git merged without a conflict.
+   - Every upstream file the fork changes: a three-way merge with the **old tag** as the base
+     (`git merge-file <captantan's> <old tag's> <new tag's>`). Only real conflicts are left.
+   - Before that, look at what the old release's own line has and the new tag lacks:
+     `git cherry -v <new tag> <old tag>` (the `+` lines have no twin in the new tag), and find each one's
+     code in the new tag or the commit that replaced or reverted it.
+
+   In every merge, prove the result on the merge commit, and say so in the pull request: `git diff
+   --name-only <new tag> <merge>` lists the same files as `git diff --name-only <old tag> <old head>`,
+   and for each of them the fork's diff against the new tag is its diff against the old one (compare the
+   added and removed lines), each difference explained.
+   An upstream commit the fork cherry-picked merges cleanly
    once its original arrives; check that its lines are there once (3.34.1 did this for `b1ced020d`).
    Commit the merge with only the conflict resolutions in it; every other fix goes in commits after it,
    so the review can tell them apart.
@@ -3977,6 +4106,12 @@ compile check runs on the merge.
      (rule 5). Write in this file what a downgrade does, and keep the newest migration in a rollback
      (see "Package and version scheme"). A new bookmark setting also needs its Italian string and, if it
      changes what a session does, a look at whether `SessionHost` or `SessionWindow` must follow it.
+   - The bookmark backup (upstream's since 3.35.0; see "Upstream 3.35.0 merged"):
+     `ApplicationSettingsActivity.java` keeps the two calls of `captantan/BackupPasswordDialog` in place of
+     `showPasswordDialog` (upstream's method stays, unused: carry a change to it into the fork's dialog);
+     `BackupViewModel.java` keeps its two log lines without the exception and `ConnectionPrefs.keepOnly`
+     before `insertAll`. Read every new log line there: no password, bookmark or file content. If
+     upstream adds another way to create bookmarks, call `keepOnly` there too.
    - A new runtime permission request in upstream's `SessionActivity.connect`: the fork's connect path
      goes through that method (bookmark launches and quick connect, not `connect(Uri)`); one in
      `connectWithTitle` or later would be bypassed and belongs in `SessionWindow.start`. Add the
@@ -4149,8 +4284,10 @@ compile check runs on the merge.
        `setConnectionInfo` for `scale`).
      - The session root must stay the view whose size is the window's (id `session_root_view`,
        `match_parent`, no `fitsSystemWindows` resizing): the controller measures it.
-     - `freeRDPCore/src/main/AndroidManifest.xml`: keep the six added `configChanges` values. A new value
-       that upstream adds is fine; a value upstream removes from the original eight would make window
+     - `freeRDPCore/src/main/AndroidManifest.xml`: keep the six added `configChanges` values, and leave out
+       `locale`, which upstream has since 3.35.0 (a new language recreates the window, which rebuilds its
+       texts). Another new value that upstream adds needs the same question: does the fork's UI follow
+       that change without being recreated? A value upstream removes from the original eight would make window
        size changes recreate the window again: keep it.
      - `SessionInputManager.java`: keep the first line of `PinchZoomListener.onScaleBegin`.
      - `ScrollView2D.java`: keep `recenter()` and the line after `top = lastCenterTop`. If upstream changes how `onLayout` centres the content
@@ -4252,7 +4389,9 @@ compile check runs on the merge.
        checks the order by name and reports nothing if it changed), `libfreerdp/core/autodetect.c`
        (that `RequestReceived` and `NetworkCharacteristicsResult` are still called for a client and
        nothing else sets them), the IO callbacks (`freerdp_set_io_callbacks`, `TCPConnect`,
-       `TransportDisconnect`; if anything in the client starts setting them too, chain them), and
+       `TransportDisconnect`; if anything in the client starts setting them too, chain them; since
+       3.35.0 `transport_take_gateway_for_redirect` reuses an RD Gateway connection on a redirect only
+       while `TransportDisconnect` is upstream's own, so never with the fork's wrapper), and
        the GFX surface's `h264` and the context's `mux` (`libfreerdp/gdi/gfx.c`).
    - `ApplicationSettingsActivity.java` (`clearCertificateCache`) and `settings_app_security.xml`: keep the
      call to `CertificateStore.clear` and the removed "Accept all certificates". `LibFreeRDP.java`: since
@@ -4388,6 +4527,11 @@ The workflow `.github/workflows/captantan-android.yml` runs on pull requests int
   signature in the native library and the dex, `SessionHost` passing it on with `toWindowUi`, both of
   `SessionActivity`'s HTML methods behind `isClipboardEnabled()`, and the proxy writing HTML clips
   with its label (source lines, not comments);
+- upstream 3.35.0: the bookmark backup's classes and screen, the fork's `BackupPasswordDialog` in use and
+  without a log line, `BackupViewModel` not logging the exception of a failed check or import and calling
+  `ConnectionPrefs.keepOnly` before it inserts; and what that merge's conflicts could undo: no
+  `GlobalApp.freeSession(` in `SessionActivity`'s code, the session activity's `configChanges` with the
+  fork's values and without `locale`, the image clip's authority (source lines, not comments);
 - before the build, the step "Check the translations" (package 8.2,
   `.github/captantan/check_translations.py`): every shipped language complete, format arguments
   equal, no name twice, the locale config exactly the shipped languages; in the release APK the
@@ -4427,8 +4571,8 @@ uninstall it once.
 
 ## Licences
 
-The repository's `LICENSE` is Apache-2.0. Most of the Android client's own files (67 under `client/Android`
-at 3.33.1, including `SessionActivity`, `LibFreeRDP`, `GlobalApp` and `KeyboardMapper`) are MPL-2.0, the
+The repository's `LICENSE` is Apache-2.0. Most of the Android client's own files (69 under `client/Android`
+at 3.35.0, including `SessionActivity`, `LibFreeRDP`, `GlobalApp` and `KeyboardMapper`) are MPL-2.0, the
 JNI glue's CMake files and `android_disp.*` are Apache-2.0. Keep each file's header. The About page names the
 source repository; the third-party notices page lists what else is in the APK (OpenSSL, OpenH264, Opus,
 libwebp, libpng, libjpeg-turbo, uriparser, cJSON, SQLCipher, Material Components, AndroidX, Kotlin).
