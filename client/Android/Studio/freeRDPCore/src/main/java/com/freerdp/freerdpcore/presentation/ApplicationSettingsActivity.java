@@ -336,9 +336,9 @@ public class ApplicationSettingsActivity
 		{
 			if (uri == null)
 				return;
-			final Runnable deleteFile = () -> viewModel.discardExportFile(uri);
-			showPasswordDialog(true,
-			                   password -> viewModel.exportBookmarks(password, uri), deleteFile);
+			// captantan fork: the fork's dialog (was showPasswordDialog above): Material 3, kept over
+			// a rotation, does the same with the view model
+			com.freerdp.freerdpcore.captantan.BackupPasswordDialog.forExport(this, uri);
 		}
 
 		private void startImport()
@@ -358,7 +358,7 @@ public class ApplicationSettingsActivity
 			if (uri == null)
 				return;
 			viewModel.consumeCheckedFile();
-			showPasswordDialog(false, password -> viewModel.importBookmarks(password, uri), null);
+			com.freerdp.freerdpcore.captantan.BackupPasswordDialog.forImport(this, uri); // captantan fork
 		}
 	}
 

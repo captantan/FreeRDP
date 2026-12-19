@@ -8,8 +8,10 @@
 // "MBMID/<id>" in a ConnectionReference). That key is stable: it is assigned once on insert, kept on
 // every edit, and never reused after a delete (the column is INTEGER PRIMARY KEY AUTOINCREMENT).
 // HomeViewModel.deleteBookmark calls forget() so a deleted bookmark leaves nothing behind. Should
-// the database ever be recreated (its IDs then start again), no stale entry is inherited either:
-// bookmarks are only created in the editor, which writes the whole entry (saveAs) on the first save.
+// the database ever be recreated (its IDs then start again; AppDatabase does that to a file it
+// cannot open), no stale entry is inherited either: bookmarks are only created in the editor, which
+// writes the whole entry (saveAs) on the first save, and by upstream's backup import (since 3.35.0),
+// which calls keepOnly() first.
 //
 // Sessions without a saved bookmark (quick connect, hostname search) have the ID -1 and get the
 // defaults. freerdp:// links do not come here at all: their arguments come from the link.
@@ -29,8 +31,13 @@ package com.freerdp.freerdpcore.captantan;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.freerdp.freerdpcore.domain.BookmarkBase;
+
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class ConnectionPrefs
 {
@@ -324,6 +331,23 @@ public final class ConnectionPrefs
 		SharedPreferences prefs = open(context);
 		SharedPreferences.Editor editor = prefs.edit();
 		removeAll(prefs, editor, bookmarkId, false);
+		editor.apply();
+	}
+
+	/**
+	 * Removes everything stored under an ID that none of these bookmarks has. Called with all saved
+	 * bookmarks before a backup import adds new ones (BackupViewModel.importBookmarks).
+	 */
+	public static void keepOnly(Context context, List<BookmarkBase> bookmarks)
+	{
+		final Set<String> prefixes = new HashSet<>();
+		for (BookmarkBase b : bookmarks)
+			prefixes.add(prefix(b.getId()));
+		final SharedPreferences prefs = open(context);
+		final SharedPreferences.Editor editor = prefs.edit();
+		for (String key : prefs.getAll().keySet())
+			if (!prefixes.contains(key.substring(0, key.indexOf('/') + 1)))
+				editor.remove(key);
 		editor.apply();
 	}
 

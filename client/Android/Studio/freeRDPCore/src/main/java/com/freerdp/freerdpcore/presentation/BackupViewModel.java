@@ -227,7 +227,8 @@ public class BackupViewModel extends AndroidViewModel
 			}
 			catch (BackupCrypto.BackupCryptoException | IOException e)
 			{
-				Log.e(TAG, "Backup file check failed", e);
+				// captantan fork: no exception text in the log (see "Import failed" below)
+				Log.e(TAG, "Backup file check failed: " + e.getClass().getSimpleName());
 				importState.postValue(new BackupState(false, false, importError(e)));
 			}
 		});
@@ -339,6 +340,9 @@ public class BackupViewModel extends AndroidViewModel
 					toImport.add(BookmarkConverter.toBookmark(e));
 				}
 
+				// captantan fork: a new bookmark must not find settings an older one left under its ID
+				com.freerdp.freerdpcore.captantan.ConnectionPrefs.keepOnly(getApplication(),
+				                                                           bookmarkGateway.findAll());
 				bookmarkGateway.insertAll(toImport);
 
 				importResult.postValue(new ImportResult(toImport.size(), skipped));
@@ -346,7 +350,9 @@ public class BackupViewModel extends AndroidViewModel
 			}
 			catch (BackupCrypto.BackupCryptoException | IOException | JSONException e)
 			{
-				Log.e(TAG, "Import failed", e);
+				// captantan fork: the class only (was the exception): a JSONException quotes the text it
+				// could not parse, here the chosen file or the decrypted bookmarks with their passwords
+				Log.e(TAG, "Import failed: " + e.getClass().getSimpleName());
 				importState.postValue(new BackupState(false, false, importError(e)));
 			}
 		});

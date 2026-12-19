@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- captantan fork: Italian for upstream's strings (values/strings.xml), translated for the fork
-     (roadmap 8.2). Upstream ships no Italian, so this file holds every translatable name of
-     upstream's file, except accessibility_keyboard_label, which the app module overrides
+     (roadmap 8.2). This file holds every translatable name of upstream's file that upstream's own
+     values-it/strings.xml lacks (since 3.35.0 that one has nine, of the backup), except
+     accessibility_keyboard_label, which the app module overrides
      (aFreeRDP/src/main/res/values-it/captantan_strings.xml). The arrays keep the order of their
-     *_values arrays, which are never translated. If upstream ever ships values-it/strings.xml,
-     delete from this file every name it has (CAPTANTAN.md, "Translations"). -->
+     *_values arrays, which are never translated. When upstream translates another name, delete
+     it from this file (CAPTANTAN.md, "Translations"). -->
 <resources>
     <!-- Button labels -->
     <string name="yes">Sì</string>
@@ -26,6 +27,7 @@
     <string name="menu_delete">Elimina</string>
     <string name="bookmark_export">Condividi</string>
     <string name="export_failed">Impossibile condividere la connessione</string>
+    <string name="import_failed">Impossibile aprire il file .rdp</string>
     <!-- Session menu items -->
     <string name="menu_sys_keyboard">Tastiera</string>
     <string name="menu_ext_keyboard">Tasti funzione</string>
@@ -230,6 +232,15 @@
     <string name="print_notif_title">Lavoro di stampa ricevuto</string>
     <string name="print_notif_open">Apri</string>
     <string name="print_notif_print">Stampa</string>
+    <!-- Backup / restore -->
+    <string name="settings_security_export_bookmarks">Esporta connessioni…</string>
+    <string name="settings_security_import_bookmarks">Importa connessioni…</string>
+    <string name="dlg_hint_backup_password_confirm">Conferma password</string>
+    <string name="dlg_backup_show_password">Mostra password</string>
+    <string name="info_export_success">Connessioni esportate: %1$d</string>
+    <string name="info_import_success">Importazione completata: %1$d aggiunte, %2$d ignorate</string>
+    <string name="error_backup_password_mismatch">Le password non corrispondono</string>
+    <string name="error_backup_newer_version">Questo backup è stato creato con una versione più recente di aFreeRDP</string>
     <string name="accessibility_keyboard_description">Invia al desktop remoto le scorciatoie della tastiera fisica (ad esempio il tasto Windows).</string>
     <string name="pref_title_keyboard_accessibility">Scorciatoie della tastiera fisica</string>
     <string name="pref_summary_keyboard_accessibility">Invia il tasto Windows e le scorciatoie di sistema al desktop remoto. Richiede l\'autorizzazione di accessibilità.</string>
