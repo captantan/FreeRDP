@@ -1688,7 +1688,7 @@ static void libusb_udev_cancel_all_transfer_request(IUDEVICE* idev)
 WINPR_ATTR_NODISCARD
 static int libusb_udev_cancel_transfer_request(IUDEVICE* idev, UINT32 RequestId)
 {
-	int rc = -1;
+	int rc = 0;
 	UDEVICE* pdev = (UDEVICE*)idev;
 	struct libusb_transfer* transfer = nullptr;
 	uint32_t cancelID1 = 0x40000000 | RequestId;
@@ -1707,6 +1707,13 @@ static int libusb_udev_cancel_transfer_request(IUDEVICE* idev, UINT32 RequestId)
 		URBDRC_PLUGIN* urbdrc = pdev->urbdrc;
 
 		rc = func_cancel_xact_request(urbdrc, transfer);
+	}
+	else
+	{
+		/* a synchronous request or one completed before the cancel arrived: nothing to cancel */
+		WLog_Print(pdev->urbdrc->log, WLOG_DEBUG,
+		           "CANCEL_REQUEST %08" PRIx32 ": not pending (synchronous or already completed)",
+		           RequestId);
 	}
 	ArrayList_Unlock(pdev->request_queue);
 	return rc;
@@ -1765,7 +1772,8 @@ static void udev_free(IUDEVICE* idev)
 		log_libusb_result(urbdrc->log, WLOG_ERROR, "libusb_reset_device", rc);
 	}
 
-	while (ArrayList_Count(udev->request_queue) > 0)
+	/* udev_init fails before request_queue is created if the device can not be opened */
+	while (udev->request_queue && (ArrayList_Count(udev->request_queue) > 0))
 	{
 		/* HACK: We need to wait until the cancel transfer has been processed by
 		 * poll_libusb_events

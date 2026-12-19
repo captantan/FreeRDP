@@ -110,12 +110,12 @@ WINPR_ATTR_NODISCARD
 static BOOL test_fixture_new(RdpsndServerTestFixture* fixture, const AUDIO_FORMAT* format)
 {
 	ZeroMemory(fixture, sizeof(*fixture));
-	g_fixture = fixture;
 
 	fixture->client = (freerdp_peer*)calloc(1, sizeof(freerdp_peer));
 	if (!fixture->client)
 		return FALSE;
 
+	g_fixture = fixture;
 	fixture->client->ContextSize = sizeof(rdpContext);
 	if (!freerdp_peer_context_new(fixture->client))
 		goto fail;
@@ -157,6 +157,7 @@ static BOOL test_fixture_new(RdpsndServerTestFixture* fixture, const AUDIO_FORMA
 
 fail:
 	test_fixture_free(fixture);
+	g_fixture = nullptr;
 	return FALSE;
 }
 

@@ -15,12 +15,14 @@ set(TESTS
     TestFreeRDPCodecPlanarBuffers.c
     TestFreeRDPCodecCopy.c
     TestFreeRDPCodecYuv.c
+    TestFreeRDPCodecYuvNV12.c
     TestFreeRDPCodecCursor.c
     TestFreeRDPCodecClear.c
     TestFreeRDPCodecInterleaved.c
     TestFreeRDPCodecProgressive.c
     TestFreeRDPCodecRemoteFX.c
     TestFreeRDPCodecAudio.c
+    TestFreeRDPCodecVideo.c
 )
 
 if(NOT BUILD_TESTING_NO_H264)
@@ -45,6 +47,7 @@ endif()
 
 if(BUILD_TESTING_INTERNAL)
   list(APPEND TESTS TestFreeRDPCodecMppc.c TestFreeRDPCodecNCrush.c TestFreeRDPCodecXCrush.c)
+  list(APPEND TESTS TestFreeRDPCodecNSCodec.c)
 endif()
 
 file(GLOB CURSOR_TESTCASES_C LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cursor/*.c")

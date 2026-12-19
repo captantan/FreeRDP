@@ -22,6 +22,8 @@
 #include <winpr/assert.h>
 
 #include "win_shadow_cliprdr.h"
+#include "win_shadow_cliprdr_backing.h"
+#include "win_shadow_cliprdr_range.h"
 
 #if defined(CHANNEL_CLIPRDR_SERVER)
 
@@ -85,8 +87,8 @@ typedef struct
 	ClipFile* files; /* remote clipboard CF_HDROP snapshot (serves client pulls) */
 	UINT32 nFiles;
 
-	/* pull-in: files announced by the client, materialized under stageDir and
-	 * then presented as a real CF_HDROP */
+	/* pull-in: files announced by the client, materialized in a private backing
+	 * generation and then presented as a real CF_HDROP */
 	FILEDESCRIPTORW* inDesc;
 	UINT32 inCount;
 	UINT32 inIdx;     /* index of the file currently being pulled */
@@ -101,7 +103,7 @@ typedef struct
 	UINT32 reqHead, reqTail;
 	UINT32 peerFgdId; /* FileGroupDescriptorW id announced by the client */
 
-	WCHAR stageDir[MAX_PATH];
+	WinShadowClipBacking backing;
 	CRITICAL_SECTION lock;
 } ShadowClip;
 
@@ -173,10 +175,11 @@ static void write_remote_text(ShadowClip* clip, const BYTE* utf16, UINT32 len)
 	}
 }
 
-/* Once the pull-in files are materialized under stageDir, present a real
- * CF_HDROP on the remote clipboard: Ctrl+V in Explorer then performs an
- * ordinary local file copy. */
-static void write_remote_hdrop(ShadowClip* clip)
+/* Once the pull-in files are materialized in their backing generation,
+ * present a real CF_HDROP on the remote clipboard: Ctrl+V in Explorer then
+ * performs an ordinary local file copy. Returns TRUE only if the clipboard
+ * accepted the CF_HDROP and the backing directory may be retained. */
+static BOOL write_remote_hdrop(ShadowClip* clip)
 {
 	WINPR_ASSERT(clip);
 
@@ -186,32 +189,47 @@ static void write_remote_hdrop(ShadowClip* clip)
 	WLog_INFO(TAG, "write_remote_hdrop: enter inCount=%u", clip->inCount);
 	EnterCriticalSection(&clip->lock);
 	/* Only top-level entries go into DROPFILES: a top-level directory was
-	 * materialized as a whole under stageDir and hands its full tree to
-	 * Explorer; nested entries (rel containing '\\') are not listed. */
+	 * materialized as a whole and hands its full tree to Explorer; nested
+	 * entries (rel containing '\\') are not listed. */
+	for (UINT32 i = 0; i < clip->inCount; ++i)
+	{
+		if (!wcschr(clip->inDesc[i].cFileName, L'\\'))
+			++n;
+	}
+	LeaveCriticalSection(&clip->lock);
+	if (!n)
+		return FALSE;
+
+	/* The generation directory becomes visible here. Until this rename the
+	 * tree is marked active and cannot be reaped as a completed generation. */
+	if (!win_shadow_clip_backing_finish(&clip->backing))
+	{
+		WLog_WARN(TAG, "failed to publish clipboard backing generation");
+		return FALSE;
+	}
+
+	EnterCriticalSection(&clip->lock);
 	for (UINT32 i = 0; i < clip->inCount; ++i)
 	{
 		if (!wcschr(clip->inDesc[i].cFileName, L'\\'))
 		{
 			WCHAR full[MAX_PATH];
-			_snwprintf_s(full, MAX_PATH, _TRUNCATE, L"%s\\%s", clip->stageDir,
+			_snwprintf_s(full, MAX_PATH, _TRUNCATE, L"%s\\%s", clip->backing.dir,
 			             clip->inDesc[i].cFileName);
 			bytes += (wcslen(full) + 1) * sizeof(WCHAR);
-			++n;
 		}
 	}
 	LeaveCriticalSection(&clip->lock);
-	if (!n)
-		return;
 
 	HANDLE hMem = nullptr;
 	hMem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes);
 	if (!hMem)
-		return;
+		return FALSE;
 	DROPFILES* df = (DROPFILES*)GlobalLock(hMem);
 	if (!df)
 	{
 		GlobalFree(hMem);
-		return;
+		return FALSE;
 	}
 	df->pFiles = sizeof(DROPFILES);
 	df->fWide = TRUE;
@@ -230,7 +248,7 @@ static void write_remote_hdrop(ShadowClip* clip)
 		 * It must not exceed MAX_PATH either: the sizing loop above
 		 * truncated each path to that. dst and remain count WCHARs. */
 		_snwprintf_s(dst, remain < MAX_PATH ? remain : MAX_PATH, _TRUNCATE, L"%s\\%s",
-		             clip->stageDir, clip->inDesc[i].cFileName);
+		             clip->backing.dir, clip->inDesc[i].cFileName);
 		const SIZE_T wrote = wcslen(dst) + 1;
 		dst += wrote;
 		remain -= wrote;
@@ -252,32 +270,36 @@ static void write_remote_hdrop(ShadowClip* clip)
 		GlobalUnlock(hEff);
 	}
 
+	BOOL placed = FALSE;
 	InterlockedIncrement(&clip->suppress);
 	if (open_clipboard_retry())
 	{
 		EmptyClipboard();
 		if (SetClipboardData(CF_HDROP, hMem))
 		{
+			placed = TRUE;
+			hMem = nullptr;
 			if (hEff)
-				SetClipboardData(cfDrop, hEff);
-		}
-		else
-		{
-			GlobalFree(hMem);
-			if (hEff)
-				GlobalFree(hEff);
-			InterlockedDecrement(&clip->suppress);
+			{
+				if (SetClipboardData(cfDrop, hEff))
+					hEff = nullptr;
+			}
 		}
 		CloseClipboard();
-		WLog_INFO(TAG, "client files pasted to remote clipboard (%u files)", n);
 	}
-	else
-	{
+	if (hMem)
 		GlobalFree(hMem);
-		if (hEff)
-			GlobalFree(hEff);
+	if (hEff)
+		GlobalFree(hEff);
+	if (!placed)
+	{
 		InterlockedDecrement(&clip->suppress);
+		return FALSE;
 	}
+
+	win_shadow_clip_backing_commit(&clip->backing);
+	WLog_INFO(TAG, "client files pasted to remote clipboard (%u files)", n);
+	return TRUE;
 }
 
 /* ---------- remote clipboard snapshot (taken by the watcher thread) ---------- */
@@ -441,6 +463,7 @@ static void pull_abort(ShadowClip* clip)
 	if (clip->inFile != INVALID_HANDLE_VALUE && clip->inFile)
 		CloseHandle(clip->inFile);
 	clip->inFile = nullptr;
+	win_shadow_clip_backing_discard(&clip->backing);
 	free(clip->inDesc);
 	clip->inDesc = nullptr;
 	clip->inCount = clip->inIdx = 0;
@@ -449,56 +472,25 @@ static void pull_abort(ShadowClip* clip)
 }
 
 /* Pull complete: hand the materialized files to the remote clipboard as a
- * real CF_HDROP. */
+ * real CF_HDROP. If the clipboard does not accept it, the completed backing
+ * is still owned by this pull and must not be retained as a generation. */
 static void finish_pull(ShadowClip* clip)
 {
-	write_remote_hdrop(clip);
+	if (!write_remote_hdrop(clip))
+		win_shadow_clip_backing_discard(&clip->backing);
 }
 
-static void rm_tree(const WCHAR* dir)
-{
-	WCHAR pat[MAX_PATH];
-	_snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\*", dir);
-	WIN32_FIND_DATAW fd;
-	HANDLE h = FindFirstFileW(pat, &fd);
-	if (h == INVALID_HANDLE_VALUE)
-		return;
-	do
-	{
-		if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L".."))
-			continue;
-		WCHAR full[MAX_PATH];
-		_snwprintf_s(full, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, fd.cFileName);
-		if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-		{
-			rm_tree(full);
-			RemoveDirectoryW(full);
-		}
-		else
-		{
-			DeleteFileW(full);
-		}
-	} while (FindNextFileW(h, &fd));
-	FindClose(h);
-}
-
-static void wipe_stage_dir(ShadowClip* clip)
-{
-	CreateDirectoryW(clip->stageDir, nullptr);
-	rm_tree(clip->stageDir);
-}
-
-/* Creates the directory chain under stageDir matching rel ("dir\sub\f");
- * with includeLast=FALSE the last segment is treated as a file name and only
- * the parent directories are created. Shared by directory descriptors and
- * file materialization. */
+/* Creates the directory chain under the active backing directory matching
+ * rel ("dir\sub\f"); with includeLast=FALSE the last segment is treated as a
+ * file name and only the parent directories are created. Shared by directory
+ * descriptors and file materialization. */
 static void mkdirs_under(ShadowClip* clip, const WCHAR* rel, BOOL includeLast)
 {
 	WINPR_ASSERT(clip);
 	WINPR_ASSERT(rel);
 
 	WCHAR acc[MAX_PATH];
-	wcscpy_s(acc, MAX_PATH, clip->stageDir);
+	wcscpy_s(acc, MAX_PATH, clip->backing.dir);
 	const WCHAR* p = rel;
 	while (*p)
 	{
@@ -625,7 +617,7 @@ static void on_client_file_contents(ShadowClip* clip, const CLIPRDR_FILE_CONTENT
 		}
 		mkdirs_under(clip, clip->inDesc[clip->inIdx].cFileName, FALSE);
 		WCHAR full[MAX_PATH];
-		_snwprintf_s(full, MAX_PATH, _TRUNCATE, L"%s\\%s", clip->stageDir,
+		_snwprintf_s(full, MAX_PATH, _TRUNCATE, L"%s\\%s", clip->backing.dir,
 		             clip->inDesc[clip->inIdx].cFileName);
 		clip->inFile = CreateFileW(full, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 		                           FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -748,7 +740,6 @@ static UINT srv_client_format_data_response(CliprdrServerContext* ctx,
 		/* client file list -> start the materialization state machine */
 		WLog_INFO(TAG, "pull: fgd response, start");
 		pull_abort(clip);
-		wipe_stage_dir(clip);
 		if (cliprdr_parse_file_list(r->requestedFormatData, r->common.dataLen, &clip->inDesc,
 		                            &clip->inCount) != NO_ERROR)
 		{
@@ -761,6 +752,14 @@ static UINT srv_client_format_data_response(CliprdrServerContext* ctx,
 		}
 		if (clip->inCount > CLIP_MAX_FILES)
 			clip->inCount = CLIP_MAX_FILES;
+		if (!win_shadow_clip_backing_begin(&clip->backing))
+		{
+			WLog_WARN(TAG, "clipboard backing directory unavailable, file pull skipped");
+			free(clip->inDesc);
+			clip->inDesc = nullptr;
+			clip->inCount = 0;
+			return CHANNEL_RC_OK;
+		}
 		clip->inIdx = 0;
 		clip->inSize = clip->inGot = clip->inTotal = 0;
 		clip->inFile = nullptr;
@@ -905,16 +904,20 @@ static UINT srv_client_file_contents_request(CliprdrServerContext* ctx,
 		}
 		else if (req->dwFlags & FILECONTENTS_RANGE)
 		{
-			HANDLE f = CreateFileW(cf->path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-			                       nullptr, OPEN_EXISTING, 0, nullptr);
+			const UINT64 pos = ((UINT64)req->nPositionHigh << 32) | req->nPositionLow;
+			const UINT32 want = win_shadow_clip_range_length(cf->size, pos, req->cbRequested);
+			HANDLE f = INVALID_HANDLE_VALUE;
+			if (want > 0)
+				f = CreateFileW(cf->path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+				                OPEN_EXISTING, 0, nullptr);
 			if (f != INVALID_HANDLE_VALUE)
 			{
 				LARGE_INTEGER off;
-				off.QuadPart = ((LONGLONG)req->nPositionHigh << 32) | req->nPositionLow;
-				SetFilePointerEx(f, off, nullptr, FILE_BEGIN);
-				buf = (BYTE*)malloc(req->cbRequested);
+				off.QuadPart = (LONGLONG)pos;
+				if (SetFilePointerEx(f, off, nullptr, FILE_BEGIN))
+					buf = (BYTE*)malloc(want);
 				DWORD rd = 0;
-				if (buf && ReadFile(f, buf, req->cbRequested, &rd, nullptr) && rd)
+				if (buf && ReadFile(f, buf, want, &rd, nullptr) && rd)
 				{
 					resp.common.msgFlags = CB_RESPONSE_OK;
 					resp.common.dataLen = rd;
@@ -1177,21 +1180,11 @@ int win_shadow_cliprdr_init(rdpShadowClient* client)
 	clip->ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 	clip->stopEvt = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
-	/* stageDir: %TEMP%\freerdp-shadow-clip\<pid> -- both levels must be
-	 * created explicitly, CreateDirectoryW does not fill in intermediates.
-	 * The directory is per-process: with several concurrent viewers pulls
-	 * race for it (deliberate last-writer-wins, see #13891). */
-	DWORD tl = 0;
-	tl = GetTempPathW(MAX_PATH, clip->stageDir);
-	if (tl && tl < MAX_PATH - 32)
-	{
-		WCHAR parent[MAX_PATH];
-		_snwprintf_s(parent, MAX_PATH, _TRUNCATE, L"%sfreerdp-shadow-clip", clip->stageDir);
-		CreateDirectoryW(parent, nullptr);
-		_snwprintf_s(clip->stageDir + wcslen(clip->stageDir), MAX_PATH - wcslen(clip->stageDir),
-		             _TRUNCATE, L"freerdp-shadow-clip\\%lu", GetCurrentProcessId());
-		CreateDirectoryW(clip->stageDir, nullptr);
-	}
+	/* Resolve the shared backing root now: the first client in a process also
+	 * reclaims stale generations left by earlier process instances. File pulls
+	 * are skipped if this temporary root is unavailable; text sync is unaffected. */
+	if (!win_shadow_clip_backing_ensure())
+		WLog_WARN(TAG, "clipboard backing directory unavailable, file pulls will be skipped");
 
 	client->cliprdr = clip->ctx;
 

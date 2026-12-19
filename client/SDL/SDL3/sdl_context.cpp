@@ -77,9 +77,8 @@ SdlContext::SdlContext(rdpContext* context)
 	_args.push_back({ sdl_allow_screensaver, COMMAND_LINE_VALUE_BOOL, nullptr, BoolValueFalse,
 	                  nullptr, -1, nullptr,
 	                  "Allow local screensaver to activate (default: on for RemoteApp)" });
-	/* BoolValueTrue does not compile in C++, any non null default means on */
-	_args.push_back({ sdl_connection_dialog, COMMAND_LINE_VALUE_BOOL, nullptr, "on", nullptr, -1,
-	                  nullptr, "the connection dialog with progress and errors" });
+	_args.push_back({ sdl_connection_dialog, COMMAND_LINE_VALUE_BOOL, nullptr, BoolValueTrue,
+	                  nullptr, -1, nullptr, "the connection dialog with progress and errors" });
 	_args.push_back({ sdl_info, COMMAND_LINE_VALUE_BOOL, nullptr, BoolValueFalse, nullptr, -1,
 	                  nullptr,
 	                  "the stats and info overlay from the start (its hotkey SDL_Info, default "
@@ -177,6 +176,7 @@ int SdlContext::join()
 
 void SdlContext::cleanup()
 {
+	_rail.cleanup();
 	std::unique_lock lock(_critical);
 	_windows.clear();
 	_dialog.destroy();
@@ -628,6 +628,12 @@ bool SdlContext::updateWindowList()
 {
 	/* The windows only know their own size: keep the layout from connect. */
 	if (freerdp_settings_get_bool(context()->settings, FreeRDP_UseMultimon))
+		return true;
+
+	/* No window (not created yet, or already gone): nothing to measure. An empty list would
+	 * clear the monitor array, and the display channel's timer would then send a layout
+	 * without any monitor. Keep the layout there is. */
+	if (_windows.empty())
 		return true;
 
 	std::vector<rdpMonitor> list;
@@ -1091,10 +1097,10 @@ bool SdlContext::showOverlay(bool on)
 	if (on || !isConnected())
 		return true;
 
-	/* hidden: present the picture once without it */
+	/* hidden: present the picture once without it, with a notification if there is one */
 	auto window = overlayWindow();
 	if (window)
-		window->updateSurface();
+		window->updateSurface(&_overlay);
 	return true;
 }
 
@@ -1142,10 +1148,12 @@ bool SdlContext::addDisplayWindow(SDL_DisplayID id)
 
 bool SdlContext::removeDisplayWindow(SDL_DisplayID id)
 {
-	for (auto& w : _windows)
+	for (auto it = _windows.begin(); it != _windows.end();)
 	{
-		if (w.second.displayIndex() == id)
-			_windows.erase(w.first);
+		if (it->second.displayIndex() == id)
+			it = _windows.erase(it);
+		else
+			++it;
 	}
 	return true;
 }
@@ -1242,6 +1250,13 @@ void SdlContext::updateNotification()
 		std::scoped_lock lock(_notificationLock);
 		message = _notification;
 	}
+
+	/* Also over the session picture, where the user looks; RemoteApp windows are the
+	 * server's, so there only the title shows it. */
+	_overlay.setNotification(message);
+	auto overlay = overlayWindow();
+	if (overlay && isConnected())
+		overlay->updateSurface(&_overlay);
 
 	if (message.empty())
 	{
@@ -1523,6 +1538,9 @@ bool SdlContext::handleEvent(const SDL_DisplayEvent& ev)
 		_rail.noteUsableBoundsChanged(ev.displayID);
 #endif
 
+	if ((ev.type == SDL_EVENT_DISPLAY_ADDED) || (ev.type == SDL_EVENT_DISPLAY_REMOVED))
+		_rail.noteDisplaysChanged();
+
 	switch (ev.type)
 	{
 		case SDL_EVENT_DISPLAY_REMOVED: // Can't show details for this one...
@@ -1601,8 +1619,22 @@ bool SdlContext::handleEvent(const SDL_MouseButtonEvent& ev)
 	return SdlTouch::handleEvent(this, copy.button);
 }
 
+bool SdlContext::handlePenEvent(const SDL_Event& ev)
+{
+	if (!SdlPen::available(this))
+		return true;
+	/* Same mapping as the mouse, so it covers desktop and RemoteApp windows. */
+	SDL_FPoint pos{};
+	if (!screenToRdp(ev.pmotion.windowID, { ev.pmotion.x, ev.pmotion.y }, pos))
+		return true;
+	return _pen.handleEvent(this, ev, pos);
+}
+
 bool SdlContext::handleEvent(const SDL_TouchFingerEvent& ev)
 {
+	/* SDL also reports the pen as a finger. Drop that when it is sent as a pen. */
+	if ((ev.touchID == SDL_PEN_TOUCHID) && SdlPen::available(this))
+		return true;
 	if (!getWindowForId(ev.windowID))
 		return true;
 	/* Finger positions are normalized to the window size in points. */
@@ -1703,7 +1735,8 @@ bool SdlContext::screenToRdp(SDL_WindowID id, const SDL_FPoint& pos, SDL_FPoint&
 	const auto windows = inputWindows(id, origin, source);
 	if (!source)
 		return false;
-	const auto mapped = sdl_window_to_input(windows, *source, pos, origin);
+	const SDL_FPoint local = _rail.enabled() ? _rail.hitPosition(id, pos) : pos;
+	const auto mapped = sdl_window_to_input(windows, *source, local, origin);
 	if (!mapped)
 		return false;
 	rpos = *mapped;
@@ -1850,6 +1883,19 @@ bool SdlContext::handleEvent(const SDL_Event& ev)
 			const auto& cev = ev.tfinger;
 			return handleEvent(cev);
 		}
+		case SDL_EVENT_PEN_DOWN:
+		case SDL_EVENT_PEN_UP:
+		case SDL_EVENT_PEN_MOTION:
+		case SDL_EVENT_PEN_BUTTON_DOWN:
+		case SDL_EVENT_PEN_BUTTON_UP:
+		case SDL_EVENT_PEN_AXIS:
+			return handlePenEvent(ev);
+		case SDL_EVENT_PEN_PROXIMITY_OUT:
+			/* Without this the server keeps the pen hovering and it fights with the mouse. */
+			if (!SdlPen::available(this))
+				return true;
+			return sdl::utils::inputSent(context(), getWLog(),
+			                             freerdp_client_pen_cancel_all(common()), "pen");
 		case SDL_EVENT_MOUSE_MOTION:
 
 		{
@@ -2154,6 +2200,14 @@ bool SdlContext::setCursor(const rdpPointer* cursor)
 rdpPointer* SdlContext::cursor() const
 {
 	return _cursor.get();
+}
+
+SDL_Window* SdlContext::cursorWindow() const
+{
+	/* A pen does not give a window the mouse focus. */
+	if (auto window = SDL_GetMouseFocus())
+		return window;
+	return SDL_GetWindowFromID(_pen.window());
 }
 
 bool SdlContext::restoreCursor()
@@ -2482,7 +2536,7 @@ Uint64 SdlContext::rendererAdd(UINT64 mappingId, IWTSBitmapRendererCallback* cal
 bool SdlContext::rendererFrame(Uint64 id, const BYTE* data, UINT32 width, UINT32 height,
                                LONG stride)
 {
-	if (stride <= 0)
+	if ((width == 0) || (height == 0) || (stride <= 0))
 		return false;
 
 	{
@@ -2503,7 +2557,7 @@ bool SdlContext::rendererFrame(Uint64 id, const BYTE* data, UINT32 width, UINT32
 			try
 			{
 				auto& ptr = r.pixels.at(offset);
-				std::ignore = r.pixels.at(end);
+				std::ignore = r.pixels.at(end - 1);
 				memcpy(&ptr, &data[dataoffset], row);
 			}
 			catch (std::out_of_range& ex)

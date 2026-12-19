@@ -617,6 +617,13 @@ static int rpc_client_recv_fragment(rdpRpc* rpc, wStream* fragment)
 	else if (header.common.ptype == PTYPE_BIND_ACK ||
 	         header.common.ptype == PTYPE_ALTER_CONTEXT_RESP)
 	{
+		if (rpc->State != RPC_CLIENT_STATE_WAIT_SECURE_BIND_ACK)
+		{
+			WLog_Print(rpc->log, WLOG_ERROR, "unexpected RPC bind/alter response PDU in state %s",
+			           rpc_client_state_str(rpc->State));
+			goto fail;
+		}
+
 		pdu->Flags = 0;
 		pdu->Type = header.common.ptype;
 		pdu->CallId = header.common.call_id;
@@ -1340,7 +1347,8 @@ static BOOL rpc_client_resolve_gateway(rdpSettings* settings, char** host, UINT1
 			return FALSE;
 
 		*host = freerdp_tcp_address_to_string(
-		    WINPR_PACKED_ALIGN_CAST(const struct sockaddr_storage*, result->ai_addr), nullptr);
+		    WINPR_PACKED_ALIGN_CAST(const struct sockaddr_storage*, result->ai_addr), nullptr,
+		    nullptr, 0);
 		freeaddrinfo(result);
 		return TRUE;
 	}
@@ -1373,6 +1381,10 @@ RpcClient* rpc_client_new(rdpContext* context, UINT32 max_recv_frag)
 
 	if (!client)
 		return nullptr;
+
+	client->http = http_context_new();
+	if (!client->http)
+		goto fail;
 
 	if (!rpc_client_resolve_gateway(context->settings, &client->host, &client->port,
 	                                &client->isProxy))
@@ -1431,6 +1443,7 @@ void rpc_client_free(RpcClient* client)
 		return;
 
 	free(client->host);
+	http_context_free(client->http);
 
 	if (client->ReceiveFragment)
 		Stream_Free(client->ReceiveFragment, TRUE);
