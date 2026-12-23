@@ -3985,7 +3985,12 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   `3.34.0`.
 - **No database migration** (`DB_VERSION` stays 19). **Version:** `3.35.0-captantan.1` / `3350001`; the
   native library says `3.35.0`.
-- **Device run:** not done yet when this was written.
+- **Device run** (2026-12-22, the tablet, test build of `a11cea008`; the table is in PR #52), Windows and
+  GNOME hosts: connect and work, the decoder in the statistics, keyboard, mouse and the server's cursor
+  shapes (text, fields, window borders), rotate and resize, plain and formatted copy both ways, touchscreen
+  mode, pen and sound: all pass. Not run: light/dark, font-size and language change during a session, the
+  backup (export, import, wrong password, a file that is no backup) and unfolding the phone (the fork's
+  resize code is unchanged; upstream's graphics changes under it pass with rotation).
 
 ## Package and version scheme
 
