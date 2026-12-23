@@ -28,7 +28,7 @@
 #include <freerdp/utils/string.h>
 
 SdlWindow::SdlWindow(SDL_DisplayID id, const std::string& title, const SDL_Rect& rect,
-                     [[maybe_unused]] Uint32 flags)
+                     [[maybe_unused]] Uint32 flags, [[maybe_unused]] bool waylandInsets)
     : _initialW(rect.w), _initialH(rect.h), _displayID(id)
 {
 	float pd = SDL_GetDisplayContentScale(id);
@@ -60,6 +60,11 @@ SdlWindow::SdlWindow(SDL_DisplayID id, const std::string& title, const SDL_Rect&
 	/* RAIL windows are created hidden until first paint to avoid black flash. */
 	if (flags & SDL_WINDOW_HIDDEN)
 		SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+
+#if SDL_VERSION_ATLEAST(3, 5, 0)
+	if (waylandInsets)
+		SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_WAYLAND_ENABLE_INSETS_BOOLEAN, true);
+#endif
 
 	_window = SDL_CreateWindowWithProperties(props);
 	SDL_DestroyProperties(props);
@@ -307,7 +312,8 @@ void SdlWindow::ensureRenderTarget()
 
 	int w = 0;
 	int h = 0;
-	SDL_GetWindowSizeInPixels(_window, &w, &h);
+	if (!SDL_GetWindowSizeInPixels(_window, &w, &h))
+		return;
 	if (w <= 0 || h <= 0)
 		return;
 
@@ -499,7 +505,8 @@ rdpMonitor SdlWindow::query(SDL_Window* window, SDL_DisplayID id, bool forceAsPr
 	                   forceAsPrimary);
 }
 
-/* Dummy windows report wrong sizes on Wayland and X11, use the display. */
+/* Dummy windows report wrong sizes on Wayland and X11. Windows display data does not
+ * depend on a placed window either, so use the display for these drivers. */
 static rdpMonitor queryDisplay(SDL_DisplayID id, bool forceAsPrimary)
 {
 	SDL_Rect r = {};
@@ -693,7 +700,7 @@ void SdlWindow::updateSurface(const SdlOverlay* overlay)
 		return;
 	drawVideoOverlays();
 	/* over the picture, never into it */
-	if (overlay && overlay->visible())
+	if (overlay && overlay->drawn())
 		drawOverlay(*overlay);
 	if (!SDL_RenderPresent(_renderer))
 		return;
@@ -814,7 +821,8 @@ bool SdlWindow::paintResizeFrame(SDL_Surface* surface, SDL_Point off, bool conte
 
 	int ww = 0;
 	int wh = 0;
-	SDL_GetWindowSizeInPixels(_window, &ww, &wh);
+	if (!SDL_GetWindowSizeInPixels(_window, &ww, &wh))
+		return false;
 	/* The visible frame; the ring outside it (the resize band) stays fully transparent. */
 	const SDL_FRect frame = { static_cast<float>(inset.x), static_cast<float>(inset.y),
 		                      static_cast<float>(ww - inset.x - inset.w),
@@ -905,7 +913,7 @@ SdlWindow SdlWindow::create(SDL_DisplayID id, const std::string& title, Uint32 f
 SdlWindow SdlWindow::create(SDL_DisplayID id, const std::string& title, Uint32 flags,
                             const SDL_Rect& rect)
 {
-	return SdlWindow{ id, title, rect, flags };
+	return SdlWindow{ id, title, rect, flags, true };
 }
 
 /* Popup constructor: positioned relative to the parent origin. */
@@ -999,7 +1007,7 @@ static SDL_Window* createDummy(SDL_DisplayID id)
 
 rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
 {
-	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver())
+	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver() || sdl::utils::isWindowsDriver())
 		return queryDisplay(id, forceAsPrimary);
 
 	std::unique_ptr<SDL_Window, void (*)(SDL_Window*)> window(createDummy(id), SDL_DestroyWindow);
@@ -1060,29 +1068,8 @@ bool SdlWindow::tryFallback(bool isFullscreen)
 	if ((driver == nullptr) || (strcmp(driver, "wayland") != 0))
 		return false;
 
-	/* Check XDG_SESSION_DESKTOP and XDG_CURRENT_DESKTOP for wlroots-based
-	 * compositors. The original check only matched Sway, but other wlroots
-	 * compositors (Hyprland, river, etc.) have the same dummy-window sizing
-	 * behavior where hidden/unmapped windows return 64x64 instead of the
-	 * display size. Use strstr for substring matching since XDG_CURRENT_DESKTOP
-	 * can be a colon-separated list (e.g. "sway:wlroots", "Hyprland").
-	 */
-	auto isWlrootsCompositor = [](const char* value) -> bool
-	{
-		if (!value)
-			return false;
-		if (strstr(value, "sway") || strstr(value, "Sway") || strstr(value, "Hyprland") ||
-		    strstr(value, "hyprland") || strstr(value, "river") || strstr(value, "wlroots"))
-			return true;
-		return false;
-	};
-
-	const auto xdg_session = SDL_getenv("XDG_SESSION_DESKTOP");
-	if (isWlrootsCompositor(xdg_session))
-		return isFullscreen;
-
-	const auto xdg_desktop = SDL_getenv("XDG_CURRENT_DESKTOP");
-	if (isWlrootsCompositor(xdg_desktop))
+	/* These compositors report hidden/unmapped windows as 64x64, not the display size. */
+	if (sdl::utils::isTilingCompositor())
 		return isFullscreen;
 
 	return false;

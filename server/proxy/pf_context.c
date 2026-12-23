@@ -120,6 +120,12 @@ pServerStaticChannelContext* StaticChannelContext_new(pServerContext* ps, const 
 		ret->channelMode = PF_UTILS_CHANNEL_INTERCEPT;
 	else
 		ret->channelMode = pf_utils_get_channel_mode(ps->pdata->config, name);
+
+	/* only intercept channels that are forwarded, the others must not be parsed */
+	if ((ret->channelMode == PF_UTILS_CHANNEL_INTERCEPT) &&
+	    !pf_config_static_channel_allowed(ps->pdata->config, name))
+		ret->channelMode = PF_UTILS_CHANNEL_BLOCK;
+
 	return ret;
 }
 
@@ -392,7 +398,21 @@ void proxy_data_set_client_context(proxyData* pdata, pClientContext* context)
 pClientContext* proxy_data_get_client_context(proxyData* pdata)
 {
 	WINPR_ASSERT(pdata);
+	HashTable_Lock(pdata->modules_info);
+	if (!pdata->pc)
+	{
+		HashTable_Unlock(pdata->modules_info);
+		return nullptr;
+	}
 	return (pClientContext*)pdata->pc;
+}
+
+void proxy_data_return_client_context(proxyData* pdata, pClientContext* pc)
+{
+	WINPR_ASSERT(pdata);
+	if (!pc)
+		return;
+	HashTable_Unlock(pdata->modules_info);
 }
 
 /* updates circular pointers between proxyData and pServerContext instances */
@@ -400,8 +420,10 @@ void proxy_data_set_server_context(proxyData* pdata, pServerContext* context)
 {
 	WINPR_ASSERT(pdata);
 	WINPR_ASSERT(context);
+	HashTable_Lock(pdata->modules_info);
 	pdata->ps = (rdpContext*)context;
 	context->pdata = pdata;
+	HashTable_Unlock(pdata->modules_info);
 }
 
 pServerContext* proxy_data_get_server_context(proxyData* pdata)
@@ -444,6 +466,7 @@ void proxy_data_abort_connect(proxyData* pdata)
 	pClientContext* pc = proxy_data_get_client_context(pdata);
 	if (pc)
 		freerdp_abort_connect_context(&pc->cctx.context);
+	proxy_data_return_client_context(pdata, pc);
 }
 
 BOOL proxy_data_shall_disconnect(proxyData* pdata)

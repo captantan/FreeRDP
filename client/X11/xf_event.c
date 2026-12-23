@@ -191,15 +191,6 @@ BOOL xf_event_action_script_init(xfContext* xfc)
 
 	xf_event_action_script_free(xfc);
 
-	char* val = getConfigOption(TRUE, "isActionScriptAllowed");
-
-	/* We default to enabled if there is no global config file. */
-	xfc->isActionScriptAllowed = !val || (_stricmp(val, "true") == 0);
-	free(val);
-
-	if (!xfc->isActionScriptAllowed)
-		return TRUE;
-
 	xfc->xevents = ArrayList_New(TRUE);
 
 	if (!xfc->xevents)
@@ -676,6 +667,11 @@ static BOOL xf_event_FocusIn(xfContext* xfc, const XFocusInEvent* event, BOOL ap
 		return TRUE;
 
 	xfc->focused = TRUE;
+	/* RemoteApp focus can return without the FocusOut that releases forwarded keys, for
+	 * example after a window manager keyboard grab consumed their releases. Release the keys
+	 * that are no longer physically held; keys still held stay down. */
+	if (app)
+		xf_keyboard_reconcile(xfc);
 
 	if (xfc->mouse_active && !app)
 	{

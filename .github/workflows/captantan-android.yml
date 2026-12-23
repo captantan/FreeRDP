@@ -672,6 +672,32 @@ jobs:
           awk '/public void onClipboardHtmlChanged\(/,/^\t}/' "$P/presentation/SessionActivity.java" | grep -qF 'if (session != null && isClipboardEnabled())' || fail "SessionActivity.onClipboardHtmlChanged no longer follows Redirect Clipboard"
           grep -qF 'ClipData.newHtmlText(mLabel, ' "$P/utils/ClipboardManagerProxy.java" || fail "ClipboardManagerProxy no longer labels the HTML clips it writes (they would be sent back to the server)"
           echo "upstream 3.34.2: HTML clipboard native, callback, SessionHost forwarding, Redirect Clipboard and the clip label present"
+          # Upstream 3.35.0: the encrypted bookmark backup with the fork's password dialog, its log
+          # without exception texts (a JSONException quotes the file or the decrypted bookmarks) and
+          # the fork's stored settings cleared of unknown IDs before an import; and what the merge's
+          # conflicts could undo: the window never frees a session, a new language recreates it, an
+          # image clip has the fork's provider authority.
+          for c in captantan/BackupPasswordDialog presentation/BackupViewModel security/BackupCrypto; do
+            grep -qaF "Lcom/freerdp/freerdpcore/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class $c (bookmark backup)"
+          done
+          for r in layout/captantan_backup_password_dialog xml/settings_app_backup; do
+            grep -qF "$r" "$RUNNER_TEMP/resources.txt" || fail "the APK lacks the resource $r (bookmark backup)"
+          done
+          code() { sed 's://.*::' "$1"; }
+          for m in forExport forImport; do
+            grep -qF "captantan.BackupPasswordDialog.$m(this, uri);" <(code "$P/presentation/ApplicationSettingsActivity.java") || fail "the backup screen no longer uses the fork's password dialog ($m)"
+          done
+          if grep -qF 'Log.' <(code "$F/BackupPasswordDialog.java"); then fail "the backup's password dialog logs something"; fi
+          if grep -qE 'Log\.[a-z]+\(TAG, "(Backup file check|Import) failed", e\)' "$P/presentation/BackupViewModel.java"; then fail "BackupViewModel logs the exception of a failed check or import, which can quote the bookmarks"; fi
+          awk '/ConnectionPrefs\.keepOnly\(getApplication\(\),/{k=1} /bookmarkGateway\.insertAll\(toImport\);/{i=1; if (k) ok=1} END{exit !(i && ok)}' "$P/presentation/BackupViewModel.java" || fail "a backup import no longer clears the fork's stored settings of unknown IDs first (ConnectionPrefs.keepOnly)"
+          if grep -qF 'GlobalApp.freeSession(' <(code "$P/presentation/SessionActivity.java"); then fail "SessionActivity frees a session again: closing a window must not end it"; fi
+          cc=$(awk '/android:name="\.presentation\.SessionActivity"/{f=1} f && /android:configChanges=/{print; exit}' freeRDPCore/src/main/AndroidManifest.xml)
+          for v in uiMode fontScale layoutDirection density colorMode touchscreen; do
+            grep -qE "[\"|]$v[\"|]" <<< "$cc" || fail "the session activity's configChanges lack $v"
+          done
+          if grep -qE '["|]locale["|]' <<< "$cc"; then fail "the session activity handles locale itself: a new language would leave its texts in the old one"; fi
+          grep -qF 'ClipboardImageProvider.getContentUri(mContext)' <(code "$P/utils/ClipboardManagerProxy.java") || fail "an image clip no longer has the fork's clipboard authority"
+          echo "upstream 3.35.0: bookmark backup with the fork's dialog, log and stored settings; session window, configChanges and image clip as the fork has them"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"

@@ -7,7 +7,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 set(DRIVER ${MODULE_NAME}.c)
 
-set(TESTS TestVersion.c TestSettings.c TestUtils.c TestPluginServices.c)
+set(TESTS TestVersion.c TestSettings.c TestUtils.c TestPluginServices.c TestPeerContextConfigure.c)
 
 if(BUILD_TESTING_INTERNAL)
   list(
@@ -15,6 +15,7 @@ if(BUILD_TESTING_INTERNAL)
     TESTS
     TestStreamDump.c
     TestRdstls.c
+    TestRdg.c
     TestServerChannels.c
     TestDisconnect.c
     TestMcs.c
@@ -25,12 +26,15 @@ if(BUILD_TESTING_INTERNAL)
     TestRdpPacketLengths.c
     TestTransportWriteFail.c
     TestInputWriteFail.c
+    TestDvcInput.c
     TestRemoteSettings.c
     TestRemoteShadow.c
     TestTcp.c
+    TestWebsocket.c
+    TestTcpKeepsCancel.c
   )
   if(WITH_RDPEUDP)
-    list(APPEND TESTS TestRdpUdp.c TestClientStaticBridge.c)
+    list(APPEND TESTS TestRdpUdp.c TestRdgUdp.c TestClientStaticBridge.c)
   endif()
   if(WITH_RDPEUDP_SERVER)
     list(APPEND TESTS TestServerTunnel.c TestUdpListener.c)

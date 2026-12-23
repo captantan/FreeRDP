@@ -74,7 +74,9 @@
              captantan fork: configChanges adds fontScale|fontWeightAdjustment|uiMode|colorMode|
              touchscreen|layoutDirection, so that nothing that comes with a new window size,
              display or theme recreates the window during a session (roadmap 3.2, see
-             captantan/SessionResizeController.java and SessionWindow.onConfigurationChanged). -->
+             captantan/SessionResizeController.java and SessionWindow.onConfigurationChanged).
+             Without upstream's locale (3.35.0): a new language recreates the window, which rebuilds
+             its texts; the sessions stay connected. -->
         <activity
             android:exported="true"
             android:name=".presentation.SessionActivity"

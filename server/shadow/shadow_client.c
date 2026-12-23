@@ -206,10 +206,42 @@ static inline BOOL shadow_client_rdpgfx_reset_graphic(rdpShadowClient* client)
 	settings = client->context.settings;
 	WINPR_ASSERT(settings);
 
+	if (!shadow_monitor_layout_apply(
+	        client->server->settings, freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth),
+	        freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight), settings))
+		return FALSE;
+
+	/* Use the same normalized layout as the Monitor Layout PDU. The raw
+	 * subsystem coordinates are physical desktop coordinates and can be negative;
+	 * settings->MonitorDefArray has the primary monitor at the origin. */
+	const UINT32 count = freerdp_settings_get_uint32(settings, FreeRDP_MonitorCount);
+	if ((count == 0) || (count > 16))
+		return FALSE;
+
+	MONITOR_DEF monitors[16] = WINPR_C_ARRAY_INIT;
+	for (UINT32 index = 0; index < count; index++)
+	{
+		const rdpMonitor* monitor =
+		    freerdp_settings_get_pointer_array(settings, FreeRDP_MonitorDefArray, index);
+		if (!monitor || (monitor->width < 1) || (monitor->height < 1))
+			return FALSE;
+
+		const INT64 right = (INT64)monitor->x + monitor->width - 1;
+		const INT64 bottom = (INT64)monitor->y + monitor->height - 1;
+		if ((right > INT32_MAX) || (bottom > INT32_MAX))
+			return FALSE;
+
+		monitors[index].left = monitor->x;
+		monitors[index].top = monitor->y;
+		monitors[index].right = (INT32)right;
+		monitors[index].bottom = (INT32)bottom;
+		monitors[index].flags = monitor->is_primary ? MONITOR_PRIMARY : 0;
+	}
+
 	pdu.width = freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth);
 	pdu.height = freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight);
-	pdu.monitorCount = client->subsystem->numMonitors;
-	pdu.monitorDefArray = client->subsystem->monitors;
+	pdu.monitorCount = count;
+	pdu.monitorDefArray = monitors;
 	IFCALLRET(context->ResetGraphics, error, context, &pdu);
 
 	if (error)
@@ -576,6 +608,21 @@ static BOOL shadow_send_desktop_resize(rdpShadowClient* client)
 }
 
 WINPR_ATTR_NODISCARD
+static BOOL shadow_client_adjust_monitors(freerdp_peer* peer)
+{
+	WINPR_ASSERT(peer);
+
+	rdpShadowClient* client = (rdpShadowClient*)peer->context;
+	WINPR_ASSERT(client);
+	WINPR_ASSERT(client->server);
+	WINPR_ASSERT(client->server->surface);
+
+	const rdpShadowSurface* surface = client->server->surface;
+	return shadow_monitor_layout_apply(client->server->settings, surface->width, surface->height,
+	                                   client->context.settings);
+}
+
+WINPR_ATTR_NODISCARD
 static BOOL shadow_client_post_connect(freerdp_peer* peer)
 {
 	int authStatus = 0;
@@ -620,9 +667,6 @@ static BOOL shadow_client_post_connect(freerdp_peer* peer)
 	          freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight),
 	          freerdp_settings_get_uint32(settings, FreeRDP_ColorDepth));
 
-	if (shadow_client_channels_post_connect(client) != CHANNEL_RC_OK)
-		return FALSE;
-
 	shadow_client_mark_invalid(client, 0, nullptr);
 	authStatus = -1;
 
@@ -656,6 +700,10 @@ static BOOL shadow_client_post_connect(freerdp_peer* peer)
 			return FALSE;
 		}
 	}
+
+	/* Not before the authentication check: the channels start threads and queue PDUs */
+	if (shadow_client_channels_post_connect(client) != CHANNEL_RC_OK)
+		return FALSE;
 
 	if (subsystem->ClientConnect)
 	{
@@ -3400,6 +3448,7 @@ static DWORD WINAPI shadow_client_thread(LPVOID arg)
 	SHADOW_GFX_STATUS gfxstatus = WINPR_C_ARRAY_INIT;
 	BOOL dispTried = FALSE;
 	UINT64 outputBlockedSince = 0;
+	UINT64 nextChannelCheck = 0;
 	rdpUpdate* update = nullptr;
 
 	WINPR_ASSERT(client);
@@ -3419,6 +3468,7 @@ static DWORD WINAPI shadow_client_thread(LPVOID arg)
 	WINPR_ASSERT(settings);
 
 	peer->Capabilities = shadow_client_capabilities;
+	peer->AdjustMonitorsLayout = shadow_client_adjust_monitors;
 	peer->PostConnect = shadow_client_post_connect;
 	peer->Activate = shadow_client_activate;
 	peer->Logon = shadow_client_logon;
@@ -3511,10 +3561,20 @@ static DWORD WINAPI shadow_client_thread(LPVOID arg)
 		                    shadow_client_autodetect_timeout(client));
 		/* With a UDP tunnel on offer the channel manager is checked every second: it moves
 		 * the channels to the tunnel once it has waited long enough for the client's answers
-		 * to their creation, and nothing signals that moment. */
+		 * to their creation, and nothing signals that moment. Use a deadline rather than
+		 * WAIT_TIMEOUT: frequent frame or input events must not starve the check. */
 		const BOOL udp = (freerdp_settings_get_uint32(settings, FreeRDP_MultitransportFlags) &
 		                  SOFTSYNC_TCP_TO_UDP) != 0;
-		if (udp && (timeout > 1000))
+		if (udp && client->activated)
+		{
+			const UINT64 now = GetTickCount64();
+			if (nextChannelCheck == 0)
+				nextChannelCheck = now + 1000;
+			const UINT64 left = (now < nextChannelCheck) ? nextChannelCheck - now : 0;
+			if (left < timeout)
+				timeout = (DWORD)left;
+		}
+		else if (udp && (timeout > 1000))
 			timeout = 1000;
 		/* Output the client has not taken yet is written on, now and again soon. Once it is
 		 * gone the frame that waited for that goes out without another wait. */
@@ -3686,14 +3746,18 @@ static DWORD WINAPI shadow_client_thread(LPVOID arg)
 			}
 		}
 
-		if ((WaitForSingleObject(ChannelEvent, 0) == WAIT_OBJECT_0) ||
-		    (udp && (status == WAIT_TIMEOUT) && client->activated))
+		const UINT64 now = GetTickCount64();
+		const BOOL channelCheckDue =
+		    udp && client->activated && (nextChannelCheck != 0) && (now >= nextChannelCheck);
+		if ((WaitForSingleObject(ChannelEvent, 0) == WAIT_OBJECT_0) || channelCheckDue)
 		{
 			if (!shadow_client_drain_channels(client, TRUE))
 			{
 				WLog_ERR(TAG, "WTSVirtualChannelManagerCheckFileDescriptor failure");
 				goto fail;
 			}
+			if (udp && client->activated)
+				nextChannelCheck = now + 1000;
 		}
 
 #if defined(CHANNEL_RDPGFX_SERVER)
