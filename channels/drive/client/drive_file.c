@@ -287,11 +287,10 @@ static BOOL drive_file_init(DRIVE_FILE* file)
 		if (errorMessageID != 0)
 		{
 			LPSTR messageBuffer = nullptr;
-			size_t size =
-			    FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-			                       FORMAT_MESSAGE_IGNORE_INSERTS,
-			                   nullptr, errorMessageID, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-			                   (LPSTR)&messageBuffer, 0, nullptr);
+			(void)FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+			                         FORMAT_MESSAGE_IGNORE_INSERTS,
+			                     nullptr, errorMessageID, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+			                     (LPSTR)&messageBuffer, 0, nullptr);
 			char fullpath[MAX_PATH] = WINPR_C_ARRAY_INIT;
 			(void)ConvertWCharToUtf8(file->fullpath, fullpath, sizeof(fullpath));
 			WLog_ERR(TAG, "Error in drive_file_init: %s %s", messageBuffer, fullpath);
@@ -818,7 +817,7 @@ static BOOL drive_file_set_disposition_information(DRIVE_FILE* file, UINT32 Leng
 		}
 	}
 
-	file->delete_pending = delete_pending;
+	file->delete_pending = (delete_pending != 0);
 	return TRUE;
 }
 

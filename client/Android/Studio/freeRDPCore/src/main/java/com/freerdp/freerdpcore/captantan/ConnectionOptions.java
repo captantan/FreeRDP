@@ -12,6 +12,11 @@
 // its bookmark, and written to ConnectionPrefs under the bookmark's ID when upstream's
 // BookmarkViewModel reports that the bookmark was saved; for a new bookmark that is the ID Room just
 // gave it. Leaving the editor without saving drops the draft, as it drops upstream's settings.
+//
+// A change makes the editor ask "save?" on Back. Since 3.35.1 the editor asks when its in-memory
+// BookmarkEditStore has changed (BookmarkViewModel.isSettingsChanged; upstream's setSettingsChanged
+// is gone), so a change of ours puts CHANGED_KEY into that store. The key is no preference and
+// BookmarkBase.readFromEditStore reads only its own keys, so it never reaches the bookmark.
 
 package com.freerdp.freerdpcore.captantan;
 
@@ -31,12 +36,16 @@ import androidx.preference.PreferenceGroup;
 
 import com.freerdp.freerdpcore.R;
 import com.freerdp.freerdpcore.domain.BookmarkBase;
+import com.freerdp.freerdpcore.domain.BookmarkEditStore;
 import com.freerdp.freerdpcore.presentation.BookmarkViewModel;
 
 public final class ConnectionOptions
 {
 	/** Key of the entry added to the editor. Not persisted. */
 	public static final String ENTRY_KEY = "captantan.connection_options";
+
+	/** Marks the editor's draft as changed (see the head of this file). Not a preference. */
+	static final String CHANGED_KEY = "captantan.connection_options.changed";
 
 	/** Upstream's "Settings" category in res/xml/bookmark_settings.xml. */
 	private static final String SETTINGS_CATEGORY = "category.settings";
@@ -110,8 +119,12 @@ public final class ConnectionOptions
 				return;
 			loaded = true;
 			// Edited before the bookmark arrived (only after the process was restarted): keep that.
+			// Loading the bookmark has just filled the editor's store afresh (and marked it
+			// unchanged), so say again that the options changed.
 			if (!changed)
 				values = ConnectionPrefs.load(getApplication(), savedId(bookmark));
+			else
+				markEditorChanged();
 		}
 
 		private void onBookmarkSaved(Boolean complete)
@@ -136,8 +149,18 @@ public final class ConnectionOptions
 		private void markChanged()
 		{
 			changed = true;
-			if (editor != null)
-				editor.setSettingsChanged(true); // the editor asks to save on Back
+			markEditorChanged();
+		}
+
+		/** The editor asks to save on Back (BookmarkViewModel.isSettingsChanged). */
+		private void markEditorChanged()
+		{
+			if (editor == null)
+				return;
+			// A count, not a flag: every put is then a change for the store, even if something
+			// marked it unchanged since the last one.
+			BookmarkEditStore store = editor.getEditStore();
+			store.putInt(CHANGED_KEY, store.getInt(CHANGED_KEY, 0) + 1);
 		}
 
 		@Override protected void onCleared()

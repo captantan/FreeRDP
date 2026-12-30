@@ -10,9 +10,9 @@ maintainer decides otherwise, case by case.
 
 - **Branches:** `captantan` is the fork's default branch and the only one that is built. `master` mirrors
   upstream and is never built. Remotes: `origin` is the fork, `upstream` is `FreeRDP/FreeRDP`.
-- **Based on** upstream release `3.35.0`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01,
-  `3.34.2` on 2026-12-08 and `3.35.0` on 2026-12-19 (see "Upstream 3.34.1 merged", "Upstream 3.34.2
-  merged" and "Upstream 3.35.0 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
+- **Based on** upstream release `3.35.1`: cut from tag `3.33.1`, with `3.34.1` merged on 2026-12-01,
+  `3.34.2` on 2026-12-08, `3.35.0` on 2026-12-19 and `3.35.1` on 2026-12-29 (see "Upstream 3.34.1
+  merged", "Upstream 3.34.2 merged", "Upstream 3.35.0 merged" and "Upstream 3.35.1 merged" below). The one upstream commit the fork had cherry-picked, `b1ced020d`
   (`ACCESS_LOCAL_NETWORK`), arrived with `3.34.0`; the fork carries no upstream commit of its own now.
 - **Upstream changes come in only at upstream release tags**, never from upstream `master`.
 - **Who builds it:** releases are built and signed outside this repository, from a release tag of this fork.
@@ -37,8 +37,9 @@ maintainer decides otherwise, case by case.
 7. Leave upstream's 16 workflow files in `.github/workflows/` untouched (so merges never conflict on them) and
    keep them disabled in the fork's Actions settings, except CodeQL, which the owner keeps active (decided
    2026-12-01). GitHub lists a workflow only after its first run, and only a listed one can be disabled:
-   `clang-tidy`, `clang-tidy-post` and `fuzzing` (which has a monthly schedule) have never run as of
-   3.35.0; disable each once it shows up (`timezone-update` did, and was disabled on the owner's word on
+   `clang-tidy` and `clang-tidy-post` have never run as of 3.35.1, and `fuzzing` (monthly, on the 21st)
+   first showed up on 2026-12-21, active (its job is skipped outside `FreeRDP/FreeRDP`); disable each
+   once it shows up (`timezone-update` did, and was disabled on the owner's word on
    2026-12-16). After each upstream merge, `gh workflow list -a -R
    captantan/FreeRDP` shows whether a new one arrived; disable it with `gh workflow disable <file> -R
    captantan/FreeRDP`.
@@ -764,7 +765,7 @@ bookmark editor has a new entry, "RDP options", at the end of its "Settings" cat
   | Mode | Argument | What the GFX channel advertises |
   |---|---|---|
   | Best (default) | `/gfx:AVC444,AVC420,RFX,progressive` | caps 8, 8.1 with AVC420, 10 to 10.7 with AVC: the server may pick AVC444, AVC420 or another codec |
-  | AVC420 | `/gfx:AVC420,RFX,progressive` | caps 8 and 8.1 with AVC420 only: the 10.x caps cannot allow AVC420 without AVC444, so FreeRDP leaves them out |
+  | AVC420 | `/gfx:AVC420,RFX,progressive,mask:0x7fc` | caps 8 and 8.1 with AVC420 only: the 10.x caps cannot allow AVC420 without AVC444; `mask:0x7fc` filters them out (since 3.35.1 FreeRDP sends them with AVC disabled, 3.34.0 to 3.35.0 sent them with AVC on, 3.33.1 left them out itself) |
   | No H.264 | `/gfx:RFX,progressive` | caps 8, 8.1 without AVC420, 10 to 10.7 with AVC disabled |
 
   Once a codec is named in `/gfx:`, every codec not named is off (`parse_gfx_options` in
@@ -1475,6 +1476,13 @@ hidden and overwritten at connect.
   button stays visible above the scrim; tapping it cancelled the dialog, dropping what was typed, and did
   not save, so the next Save stored the bookmark without the edit. Now the dialog ends only with OK,
   Cancel or Back.
+- **Hooked when a screen's view is made** (fixed with 3.35.1; before, on its creation). The system
+  restores the editor's screens after a rotation or a resize (the activity has no `configChanges`) and
+  creates them inside the activity's `super.onCreate`, before `BookmarkEditor.install` registers its
+  callbacks (androidx.fragment 1.5.4, `FragmentActivity.onCreate` → `dispatchCreate`), and a screen on
+  the back stack is not created again when Back returns to it. So after a rotation the passwords were
+  in clear and "Credentials" opened upstream's screen. The view is made every time a screen is shown,
+  after `install` and before a dialog of it is built.
 - **Save never discards.** On a bookmark without a label, host or port, upstream's Save asked "Cancel
   without saving?", and its main button, "Cancel", closed the editor and dropped every change. Save now
   says what is missing and leaves the editor open. Back keeps upstream's question.
@@ -2945,7 +2953,8 @@ mode since Google I/O 2026 (new work is in Compose).
     with user name, password (masked, the eye icon) and domain instead of upstream's
     `CredentialsFragment` with a dialog per field. Same three keys; only changed values count as a
     change; a tap outside does nothing; a recreation keeps what was typed. Upstream's screen is kept,
-    unreached.
+    unreached. (Since 3.35.1 the keys are in upstream's in-memory `BookmarkEditStore`, and what is
+    typed is kept in memory, not in the saved state: see "Upstream 3.35.1 merged".)
   - **Save** in the editor's top bar is the word "Save", not a floppy icon (`BookmarkEditor`, a
     `MenuProvider` on upstream's item).
   - **What Save and Back do (the owner's feedback, checked in the code):** Save, on any editor
@@ -3992,6 +4001,113 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   backup (export, import, wrong password, a file that is no backup) and unfolding the phone (the fork's
   resize code is unchanged; upstream's graphics changes under it pass with rotation).
 
+**Upstream 3.35.1 merged** (2026-12-29; a bugfix release: `3.35.0..3.35.1` is 170 commits, 254 files,
++8270 / -2228, 7 of them in `client/Android`)
+
+- **An ordinary merge.** `3.35.0` is an ancestor of `3.35.1`. Git stopped on one file,
+  `BookmarkActivity.java`, in `MainFragment.onCreatePreferences`: upstream's
+  `loadPreferences(R.xml.bookmark_settings, rootKey)` replaces the three lines that named the "TEMP"
+  file, and the fork's `ConnectionOptions.addTo(this)` stays after it. `aFreeRDP/build.gradle`,
+  `freeRDPCore/build.gradle` (upstream adds JUnit for unit tests, which the compile check does not
+  run), `GlobalApp.java` and `libfreerdp/codec/h264.c` merged by themselves.
+- **Proof, on the merge commit:** the files that differ from `3.35.1` are the same 230 that differed
+  from `3.35.0`, the fork's added and removed lines in each of them are the same, and the
+  fork's marks are the same 389.
+- **The bookmark editor's draft is in memory now** (upstream #14695). Upstream's editor kept the
+  bookmark being edited, passwords included, in a preferences file "TEMP" until the next edit. It is
+  now `domain/BookmarkEditStore`, a `PreferenceDataStore` owned by `BookmarkViewModel`; Save reads a
+  copy of it, `GlobalApp` deletes the old file (and its device-protected twin) at every start, and
+  `setSettingsChanged` is gone: "save?" on Back is asked when the store changed. Two fork files
+  leaned on the old way and were changed to follow:
+  - `captantan/ConnectionOptions.java` called `setSettingsChanged(true)` (a compile error after the
+    merge). A change of the fork's options now counts up a key of its own in the store
+    (`captantan.connection_options.changed`; `BookmarkBase.readFromEditStore` reads only its own
+    keys, so it never reaches the bookmark), and again after the bookmark has loaded if the options
+    were changed before (the load clears the store). The preferences call the store only for a
+    changed value, so nothing changed still asks nothing.
+  - `captantan/CredentialsDialog.java` read and wrote the file named by the main screen's preference
+    manager. That still compiled, but after the merge it would have written a file the editor no
+    longer reads: the credentials would not have been saved, and the password would have been on
+    disk again. It now reads and writes the three keys in the store (only a value that differs is
+    written). What is typed over a rotation was kept by the fields' own saved state, so the password
+    went into the activity's saved state, which leaves the process; it is now kept in a ViewModel of
+    the dialog (`CredentialsDialog.Typed`), with the fields' state saving off. A dialog that the
+    system brings back after the process was restarted has nothing typed to show (and the editor has
+    lost its draft too): it closes at once, so OK cannot write empty fields over the loaded ones.
+  - No other fork code touched the old storage (`"TEMP"`, `getSharedPreferencesName`,
+    `setSharedPreferencesName`, `setSettingsChanged`, `writeToSharedPreferences`,
+    `readFromSharedPreferences` and `SharedPreferences` in the editor's files: none left but
+    upstream's deletion). `BookmarkEditor`'s two marked lines in the activity (install, Save on an
+    incomplete bookmark) do not use it.
+- **Password fields.** Upstream's fragments now set a bind listener on the two password preferences
+  (`configurePasswordPreference`): password input, single line, state saving off, `setFreezesText`
+  off (which does nothing for an `EditText`, whose `getFreezesText` is always true), no autofill, no
+  keyboard learning. The fork's `BookmarkEditor.maskPasswords` sets its own listener later, which
+  replaces upstream's; it now does the same except `setSingleLine(true)`: called after the password
+  input type, that puts a single-line transformation in place of the password one, so upstream's
+  gateway password would show in clear (upstream's credentials screen too, which the fork does not
+  reach). The fork's layout has `maxLines="1"`. Found in the review of this merge: the fork's hooks
+  (`maskPasswords`, `CredentialsDialog.hook`) ran when a screen was created, which a screen the
+  system restores after a rotation or a resize never is after `install` (see "Bookmark editor:
+  masked passwords"): there the password fields had upstream's listener, `setSingleLine` and all,
+  and "Credentials" opened upstream's screen. Before 3.35.1 they had no listener, so the password
+  showed in clear too: a fault of the earlier package, fixed now by hooking when the view is made. Still in the saved state, as in upstream:
+  `EditTextPreferenceDialogFragmentCompat` keeps the value the dialog opened with (the stored gateway
+  password, not what is typed) in its own state. Not changed.
+- **Upstream's editor after a process restart** shows the screens' values as they were before the
+  draft was loaded (the restored fragments bind to the store before the load has filled it); Save
+  still stores the loaded values for every field not edited. This was so with the file too (the load
+  overwrote it). Not changed.
+- **H.264.** `gfx.c` passed the opposite of what was meant for `H264_CONTEXT_OPTION_HW_ACCEL`
+  (`2ed78e539`): with the client's `/gdi:sw` it is now 0, which equals the new context's value, so
+  `h264_context_set_option` returns before the `Uninit`/`Init` it did before. MediaCodec does not read
+  `hwAccel`: one decoder start fewer per surface, the same decoder. The connection's own codec set no
+  longer opens an H.264 decoder that never decoded (`33d22e67c`): one MediaCodec decoder fewer for the
+  whole session. The statistics read the name from the surface's context, so they are not affected;
+  logcat shows "MediaCodec using ... codec" once per surface now instead of once more at connect and
+  twice per surface. AVC444 after a reset to the same size works again (`0c98b6e97`; the fork's
+  resizes reset surfaces). The fork's lines in `h264.c`, `h264.h` and `h264_mediacodec.c` are as
+  they were.
+- **Graphics mode AVC420.** The 10.x capability sets cannot allow AVC420 without AVC444. 3.33.1 left
+  them out in that case; 3.34.0 to 3.35.0 sent them with AVC on (so a server could choose AVC444 in
+  the fork's AVC420 mode); 3.35.1 sends them with AVC disabled (`e4ee554c8`), so a server that prefers
+  10.x would send no H.264 at all. The mode's argument is now `/gfx:AVC420,RFX,progressive,mask:0x7fc`
+  (the 10.x sets filtered out), as 3.33.1 did by itself; the compile check compares upstream's list
+  the mask counts in.
+- **Display control.** Upstream fixed a close racing a layout send in the other clients
+  (`95c2b9632`: read the channel pointer once). `captantan_disp.c` has no such race: `captantan_disp_run`
+  reads `st->disp` once under the state's lock, which `captantan_disp_channel_closed` takes to clear
+  it; the context stays allocated until the channels are torn down on the session thread, and the
+  channel serialises a send against its close under its own lock (`disp_on_close`). Not changed.
+- **Other changes that reach this client, taken as they are:** every queued channel message is sent
+  per wake of the main loop, not one (`f14b40c8f`: a burst on one channel no longer holds the others
+  back); the input functions hold the input lock around the active-state check and the send, which
+  the disconnect takes (`5da4f9a72`; a recursive critical section, and the fork sends input from the
+  session thread only); a connection that the UDP tunnel ended reconnects over TCP (no UDP in this
+  build); at most 128 dynamic channels; the gateway's OUT_R1/A2 PDUs are parsed correctly and its
+  receive checks the time-out (no gateway here to test with); `freerdp_http_request` verifies the
+  host name (Entra ID, not used here); smart card NDR, serial, ClearCodec glyph cache and xcrush
+  fixes.
+- **Options and versions:** no new CMake option, `cmake/DepVersions.cmake` and `client/Android/cmake`
+  unchanged, nothing new is packaged (`assets/captantan_notices.html` stays). The new MPL-2.0 file
+  `BookmarkEditStore.java` is under its line about the client's own sources. No new string, no
+  database migration (`DB_VERSION` stays 19), no new identifier. **Version:** `3.35.1-captantan.1` /
+  `3350101`; the native library says `3.35.1`.
+- **Workflows:** no upstream workflow file changed. `fuzzing` (Fuzzing testing) is listed now, active,
+  after its first scheduled run on 2026-12-21 was skipped by its `FreeRDP/FreeRDP` guard; disabling
+  it is the owner's decision (rule 7).
+- **Security advisories:** the release names `GHSA-j42h-58pj-5pfj`, which was still unpublished on
+  2026-12-29 (the API answers 404); of the 100 newest published ones, none has a patched version
+  newer than `3.34.0`.
+- **Device run** (2026-12-29, the phone, the compile check's test build of `3da3b6eaa` from run
+  52660786624, SHA-256 `d50f0418…cb041c` before and after installing it over the 3.34.2 test build; the
+  table is in PR #53): a new connection's user name and password, set in the Credentials dialog, saved
+  and reopened, are there; a changed RDP option makes Back ask to save; Advanced → Gateway shows the
+  password masked; after the editor is rotated (or the phone folded and unfolded), "Credentials" opens
+  the fork's dialog and the password stays masked; one connection shows the picture: all pass. Not
+  run: the AVC420 mode showing H.264, the decoder in the statistics, sound, resize and rotate in a
+  session, and the tablet. No unit test was run (the compile check runs none).
+
 ## Package and version scheme
 
 - `versionName = <upstream release>-captantan.<R>`, for example `3.33.1-captantan.1`.
@@ -4409,8 +4525,22 @@ compile check runs on the merge.
    - `BookmarkActivity.java` (`MainFragment.onCreatePreferences`): keep `ConnectionOptions.addTo(this)`
      after `setPreferencesFromResource`. If upstream renames the `category.settings` category, the entry
      moves to the end of the screen. `ConnectionOptions` also relies on `BookmarkViewModel`'s
-     `getBookmarkLiveData`, `getSaveCompleteEvent` (posted after insert or update) and
-     `setSettingsChanged`: if upstream changes those, fix `ConnectionOptions.Draft`.
+     `getBookmarkLiveData`, `getSaveCompleteEvent` (posted after insert or update) and, since
+     3.35.1, `getEditStore` and `isSettingsChanged` being the store's `isChanged` (a change of the
+     options counts up `ConnectionOptions.CHANGED_KEY` in the store): if upstream changes those,
+     fix `ConnectionOptions.Draft`. `captantan/CredentialsDialog` reads and writes
+     `bookmark.username`, `bookmark.password` and `bookmark.domain` in that store. If upstream moves
+     the editor's draft again, both must follow it, and no fork code may put the draft or a password
+     in a file or in the saved state (the compile check greps for a named preferences file).
+   - The editor's password preferences (`BookmarkEditor.maskPasswords`): the fork's
+     `setOnBindEditTextListener` runs after upstream's fragments set theirs
+     (`EditorFragment.configurePasswordPreference`, 3.35.1) and replaces it. Carry what upstream's
+     listener adds into the fork's, except `setSingleLine(true)`, which replaces the password
+     transformation and shows the password.
+   - `GraphicsMode.java` (the AVC420 mode's `mask:0x7fc`): the mask counts the places of the 10.x sets
+     in `capList` of `rdpgfx_is_capability_filtered` (`channels/rdpgfx/client/rdpgfx_main.c`). If
+     upstream adds or moves a set there, or the build turns on `WITH_GFX_AV1`/`WITH_GFX_AV2`
+     (which put sets in front), recompute it; the compile check compares the list.
    - `HomeViewModel.java` (`deleteBookmark`): keep `ConnectionPrefs.forget`. If upstream adds another way
      to delete bookmarks, add the call there too.
    - Package 8.1 in upstream files: `HomeActivity.java` keeps `HomeSessions.forward` right after

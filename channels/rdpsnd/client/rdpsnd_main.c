@@ -51,6 +51,8 @@
 #include "rdpsnd_common.h"
 #include "rdpsnd_main.h"
 
+#define MAX_MESSAGES_QUEUED 1024ull
+
 struct rdpsnd_plugin
 {
 	IWTSPlugin iface;
@@ -1275,6 +1277,22 @@ UINT rdpsnd_virtual_channel_write(rdpsndPlugin* rdpsnd, wStream* s)
 	return status;
 }
 
+/* Takes ownership of s on success */
+WINPR_ATTR_NODISCARD
+static BOOL rdpsnd_queue_pdu(rdpsndPlugin* rdpsnd, wStream* s)
+{
+	WINPR_ASSERT(rdpsnd);
+
+	while (MessageQueue_Size(rdpsnd->queue) > MAX_MESSAGES_QUEUED)
+	{
+		Sleep(1);
+		if (freerdp_shall_disconnect_context(rdpsnd->rdpcontext))
+			return FALSE;
+	}
+
+	return MessageQueue_Post(rdpsnd->queue, nullptr, 0, s, nullptr);
+}
+
 /**
  * Function description
  *
@@ -1326,7 +1344,7 @@ static UINT rdpsnd_virtual_channel_event_data_received(rdpsndPlugin* plugin, voi
 
 		if (plugin->async)
 		{
-			if (!MessageQueue_Post(plugin->queue, nullptr, 0, plugin->data_in, nullptr))
+			if (!rdpsnd_queue_pdu(plugin, plugin->data_in))
 				return ERROR_INTERNAL_ERROR;
 			plugin->data_in = nullptr;
 		}
@@ -1882,7 +1900,7 @@ static UINT rdpsnd_on_data_received(IWTSVirtualChannelCallback* pChannelCallback
 
 	if (plugin->async)
 	{
-		if (!MessageQueue_Post(plugin->queue, nullptr, 0, copy, nullptr))
+		if (!rdpsnd_queue_pdu(plugin, copy))
 		{
 			Stream_Release(copy);
 			return ERROR_INTERNAL_ERROR;

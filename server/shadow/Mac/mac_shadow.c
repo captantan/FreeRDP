@@ -228,7 +228,7 @@ static BOOL mac_shadow_input_synchronize_event(rdpShadowSubsystem* subsystem,
 	if (flags & KBD_SYNC_CAPS_LOCK)
 		mac->modifiers |= kCGEventFlagMaskAlphaShift;
 	else
-		mac->modifiers &= ~kCGEventFlagMaskAlphaShift;
+		mac->modifiers &= ~((CGEventFlags)kCGEventFlagMaskAlphaShift);
 
 	WLog_DBG(TAG, "synchronize 0x%08" PRIx32 ": caps lock %s", flags,
 	         (flags & KBD_SYNC_CAPS_LOCK) ? "on" : "off");
@@ -586,8 +586,9 @@ static void mac_shadow_on_frame(void* context, CVPixelBufferRef frame, const CGR
 	macShadowSubsystem* mac = (macShadowSubsystem*)context;
 	WINPR_ASSERT(mac);
 
-	const CGRect frameRect = CGRectMake(0, 0, (CGFloat)CVPixelBufferGetWidth(frame),
-	                                    (CGFloat)CVPixelBufferGetHeight(frame));
+	const size_t frameWidth = CVPixelBufferGetWidth(frame);
+	const size_t frameHeight = CVPixelBufferGetHeight(frame);
+	const CGRect frameRect = CGRectMake(0.0, 0.0, (CGFloat)frameWidth, (CGFloat)frameHeight);
 
 	EnterCriticalSection(&mac->frameLock);
 
@@ -1073,7 +1074,8 @@ static CGDisplayModeRef mac_shadow_mode_for(CGDirectDisplayID display, UINT32 wi
 	CGDisplayModeRef best = nullptr;
 	for (CFIndex x = 0; x < CFArrayGetCount(modes); x++)
 	{
-		CGDisplayModeRef mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, x);
+		CGDisplayModeRef mode =
+		    WINPR_CAST_CONST_PTR_AWAY(CFArrayGetValueAtIndex(modes, x), CGDisplayModeRef);
 		if (!CGDisplayModeIsUsableForDesktopGUI(mode))
 			continue;
 		if (mac_shadow_mode_better(mode, best, width, height, refresh))
@@ -1875,12 +1877,13 @@ static rdpShadowSubsystem* mac_shadow_subsystem_new(void)
 	return &mac->common;
 }
 
-FREERDP_API const char* ShadowSubsystemName(void)
+FREERDP_ENTRY_POINT(FREERDP_API WINPR_ATTR_NODISCARD const char* ShadowSubsystemName(void))
 {
 	return "Mac";
 }
 
-FREERDP_API int ShadowSubsystemEntry(RDP_SHADOW_ENTRY_POINTS* pEntryPoints)
+FREERDP_ENTRY_POINT(FREERDP_API WINPR_ATTR_NODISCARD int ShadowSubsystemEntry(
+    RDP_SHADOW_ENTRY_POINTS* pEntryPoints))
 {
 	pEntryPoints->New = mac_shadow_subsystem_new;
 	pEntryPoints->Free = mac_shadow_subsystem_free;

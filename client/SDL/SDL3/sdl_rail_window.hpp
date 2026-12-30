@@ -24,6 +24,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -77,6 +78,18 @@ class SdlRailWindow
 	[[nodiscard]] bool localMoveSizeChanged() const;
 	/* Where the server re-anchored its window mid-move (valid when localMoveSizeChanged()). */
 	[[nodiscard]] SDL_Point localMoveServerPos() const;
+	void setBornInMoveLoop()
+	{
+		_bornInMoveLoop = true;
+	}
+	/* Drag-restore rect of the current move, once. */
+	[[nodiscard]] bool takeMidMoveRestore(SDL_Rect& rect);
+	/* The client moved the server's window there mid-move: not a move of the drag. */
+	void setMovedOnDesktop(SDL_Point pos);
+	/* The outer size is the server size plus margins that are not applied yet. */
+	[[nodiscard]] bool insetsPending(SDL_Point outer, SDL_Point size) const;
+	/* False while a resizable window has no margins yet. */
+	[[nodiscard]] bool frameMarginsSettled() const;
 	void adoptLocalGeometry(const SDL_Rect& rect, bool keepDirty = false);
 	/* No SDL calls: safe from the RDP thread. */
 	void adoptServerPosition(const SDL_Rect& rect);
@@ -92,24 +105,39 @@ class SdlRailWindow
 
 	/* In-flight local state application flag. */
 	[[nodiscard]] bool geomApplyPending() const;
+	[[nodiscard]] bool reportPending() const;
+	[[nodiscard]] bool visible() const;
 	void clearGeomApplyPending();
 
 	/* Deferred completion of server modal move/size loop. */
 	void armLoopEnd(); /* completion: now awaiting the END order */
 	[[nodiscard]] bool loopEndPending() const;
-	void deferMaximize();                       /* WM snap-to-top mid-drag: SC_MAXIMIZE on close */
-	void deferSnap(const SDL_Rect& serverRect); /* WM snap/tile: resend rect on close */
+	void deferMaximize(); /* WM snap-to-top mid-drag: SC_MAXIMIZE on close */
 	void clearLoopEnd(); /* a fresh drag of this window supersedes the pending close */
 	struct LoopEndActions
 	{
 		bool maximize = false;
-		bool snap = false;
-		SDL_Rect snapRect = { 0, 0, 0, 0 };
 	};
 	[[nodiscard]] LoopEndActions takeLoopEnd(); /* END order: drain queued actions and reset */
 
 	/* Adopt WM-refused geometry. */
 	[[nodiscard]] bool takeWmOverride(SDL_Rect& outer);
+	/* True once for each server rect that was moved back onto the desktop. */
+	[[nodiscard]] bool noteDesktopClamp(const SDL_Rect& from)
+	{
+		if (SDL_RectsEqual(&from, &_clampedFrom))
+			return false;
+		_clampedFrom = from;
+		return true;
+	}
+	void noteFullscreenLeft()
+	{
+		_fullscreenLeft = true;
+	}
+	[[nodiscard]] bool takeFullscreenLeft()
+	{
+		return std::exchange(_fullscreenLeft, false);
+	}
 
 	/* Visible sub-rects (window-relative); only these are painted so windows on top don't bleed. */
 	void setVisibilityRects(std::vector<SDL_Rect> rects);
@@ -156,6 +184,7 @@ class SdlRailWindow
 	[[nodiscard]] uint64_t owner() const;
 	/* Popup = caption-less transient (menu/dropdown/tooltip); created as an SDL popup. */
 	[[nodiscard]] bool isPopup() const;
+	[[nodiscard]] bool hasSizingBorder() const;
 	/* Full-screen popup treated as a top-level window. */
 	[[nodiscard]] bool isFullscreen() const;
 	/* App window or fullscreen popup without WS_EX_NOACTIVATE (e.g. on-screen keyboards). */
@@ -248,6 +277,10 @@ class SdlRailWindow
 	void syncBorderInsets(bool ignoreLocalMove = false);
 	/* Local or live-WM maximized (railMaximized may lag the SDL flag during a snap). */
 	[[nodiscard]] bool effectivelyMaximized() const;
+	/* Server restore fully applied to the local window (state, insets, geometry). Main thread. */
+	[[nodiscard]] bool restoreApplied() const;
+	/* The server restored the window while the button of this press was held; clears the mark. */
+	bool takeRestoredInDrag(Uint64 press);
 	/* Transition in flight (local intent vs server state). WM resizes only trusted outside. */
 	[[nodiscard]] bool stateTransitionPending() const
 	{
@@ -339,6 +372,8 @@ class SdlRailWindow
 	bool _fullscreen = false;      /* full-display popup as fullscreen toplevel (Wayland) */
 	bool _layered = false;         /* caption-less WS_EX_LAYERED decoration (drop shadow) */
 	bool _overlay = false;         /* layered tool window: drag image / drag feedback */
+	Uint64 _restoredInDrag = 0;    /* see takeRestoredInDrag */
+	bool _bornInMoveLoop = false;  /* created while the server moved a window (snap layouts bar) */
 	bool _popupClassified = false; /* isPopup/_layered frozen after the first (creation) style */
 	bool _shadowAnchored = false;  /* a visible popup adjoins this shadow (see setShadowAnchored) */
 	bool _frame = false;           /* companion shadow frame */
@@ -361,6 +396,9 @@ class SdlRailWindow
 	bool _gfxPresented = false; /* presented own GFX content once: gate the first map on it */
 	bool _mapped = false;       /* shown at least once (one-shot show+raise) */
 	bool _localMoveActive = false; /* WM move/resize in progress: ignore server geometry + input */
+	bool _midMoveRestore = false;  /* not taken yet */
+	bool _onDesktop = false;       /* see setMovedOnDesktop */
+	SDL_Point _onDesktopPos = { 0, 0 };
 	bool _localMoveIsResize = false;          /* local move is a resize vs a move */
 	bool _localMoveSizeChanged = false;       /* server resized mid-move (drag-restore) */
 	SDL_Point _localMoveServerPos = { 0, 0 }; /* the re-anchored server origin (see above) */
@@ -369,8 +407,6 @@ class SdlRailWindow
 	{
 		bool pending = false;
 		bool maximize = false;
-		bool snap = false;
-		SDL_Rect snapRect = { 0, 0, 0, 0 };
 	} _loopEnd;
 	bool _geomApplyPending = false; /* a client-issued geometry/state apply is still settling */
 	std::vector<SDL_Rect> _reported; /* rects sent to the server and not echoed yet */
@@ -380,8 +416,14 @@ class SdlRailWindow
 	bool _wmRefused = false;        /* WM refused resize; adopt its geometry (takeWmOverride) */
 	SDL_Rect _wmRefusedOuter = { 0, 0, 0, 0 };
 	SDL_Rect _tileKept = { 0, 0, 0, 0 }; /* local size and server size last reported for a tile */
+	SDL_Rect _clampedFrom = { 0, 0, 0, 0 };
+	/* Left fullscreen: the maximized state may have changed. */
+	bool _fullscreenLeft = false;
 	bool _resizeAnchorRight = false;  /* anchor stale frame to the right edge (left-side resize) */
 	bool _resizeAnchorBottom = false; /* anchor stale frame to the bottom edge (top-side resize) */
+	/* Size last asked of SDL, and a size the compositor gave that is not reported yet. */
+	SDL_Point _askedPoints = { 0, 0 };
+	SDL_Point _unseenPixels = { 0, 0 };
 	/* Timeout deadline for anchored frames during resize completion. */
 	uint64_t _awaitingFrameUntil = 0;
 	/* Deadline for the server's post-restore rect; 0 when none is awaited. */
@@ -430,6 +472,7 @@ class SdlRailWindow
 	SDL_Point _sizeBandPoints{};
 	Uint64 _shownAt = 0;
 	bool _userDragged = false; /* moved or sized by the user: its scale is known */
+	SDL_Point _placedParent = { 0, 0 }; /* parent position the popup was placed against */
 	Uint64 _requestedAt = 0;
 	std::optional<SDL_Point> _pendingRel; /* configured, shown with our next commit */
 	std::optional<SDL_Point> _placedRel;  /* committed, input is mapped with it */
