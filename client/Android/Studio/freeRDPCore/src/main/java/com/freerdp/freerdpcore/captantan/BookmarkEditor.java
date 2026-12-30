@@ -9,6 +9,10 @@
 //   in plain text. Every password preference gets a password EditText in a Material text field
 //   (res/layout/captantan_password_dialog.xml) whose eye icon shows the password while the dialog
 //   is open, and a summary that only says whether a password is set. Each opening starts hidden.
+//   Since 3.35.1 upstream's fragments set a listener of their own on these preferences
+//   (BookmarkActivity.EditorFragment.configurePasswordPreference); ours, set later, replaces it and
+//   does what it does except setSingleLine(true), which puts a single-line transformation in place
+//   of the password one and would show the password (the layout has maxLines="1").
 // - A text dialog is not cancelled by a tap outside it. With an editor dialog open, the toolbar's
 //   Save button is still visible above the scrim; tapping it cancelled the dialog, dropping what was
 //   typed, and did not save. The next tap on Save saved the bookmark without the edit. Now a tap
@@ -30,6 +34,8 @@ import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -109,6 +115,12 @@ public final class BookmarkEditor
 			pref.setOnBindEditTextListener(editText -> {
 				editText.setInputType(InputType.TYPE_CLASS_TEXT |
 				                      InputType.TYPE_TEXT_VARIATION_PASSWORD);
+				// As upstream's configurePasswordPreference (3.35.1): the field's text is not in
+				// the saved instance state, no autofill, no learning by the keyboard.
+				editText.setSaveEnabled(false);
+				editText.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+				editText.setImeOptions(editText.getImeOptions() |
+				                       EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
 				editText.setSelection(editText.length());
 			});
 			pref.setSummaryProvider(p -> {
