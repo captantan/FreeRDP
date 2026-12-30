@@ -211,7 +211,7 @@ jobs:
           for c in ConnectionPrefs GraphicsMode RemoteScale ConnectionOptions 'ConnectionOptions$Draft' ConnectionOptionsFragment; do
             grep -qaF "Lcom/freerdp/freerdpcore/captantan/$c;" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the class captantan/$c"
           done
-          for s in '/gfx:AVC444,AVC420,RFX,progressive' '/gfx:AVC420,RFX,progressive' '/gfx:RFX,progressive'; do
+          for s in '/gfx:AVC444,AVC420,RFX,progressive' '/gfx:AVC420,RFX,progressive,mask:0x7fc' '/gfx:RFX,progressive'; do
             grep -qaF "$s" "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks the graphics argument '$s'"
           done
           "$AAPT" dump resources "$REL" > "$RUNNER_TEMP/resources.txt"
@@ -698,6 +698,30 @@ jobs:
           if grep -qE '["|]locale["|]' <<< "$cc"; then fail "the session activity handles locale itself: a new language would leave its texts in the old one"; fi
           grep -qF 'ClipboardImageProvider.getContentUri(mContext)' <(code "$P/utils/ClipboardManagerProxy.java") || fail "an image clip no longer has the fork's clipboard authority"
           echo "upstream 3.35.0: bookmark backup with the fork's dialog, log and stored settings; session window, configChanges and image clip as the fork has them"
+          # Upstream 3.35.1: the bookmark editor's draft is upstream's in-memory BookmarkEditStore
+          # (no "TEMP" preferences file). The fork's dialog and options must use it, and no fork
+          # code of the editor may name a preferences file again (credentials would not be saved,
+          # and a password would be written to disk). The conflict kept the options entry after
+          # upstream's loadPreferences. The password fields keep their text out of the saved state.
+          for f in CredentialsDialog ConnectionOptions ConnectionOptionsFragment BookmarkEditor; do
+            if grep -qE 'getSharedPreferences|setSharedPreferencesName|SharedPreferences\b' <(code "$F/$f.java"); then fail "captantan/$f uses a SharedPreferences file in the bookmark editor (the draft is BookmarkEditStore since 3.35.1)"; fi
+          done
+          grep -qF 'get(BookmarkViewModel.class).getEditStore()' <(code "$F/CredentialsDialog.java") || fail "the credentials dialog no longer edits the editor's BookmarkEditStore"
+          grep -qF 'store.putInt(CHANGED_KEY, store.getInt(CHANGED_KEY, 0) + 1);' <(code "$F/ConnectionOptions.java") || fail "a change of the RDP options no longer marks the editor's draft as changed (no save question on Back)"
+          if grep -qE 'getSharedPreferences|"TEMP"' <(code "$P/presentation/BookmarkActivity.java"); then fail "the bookmark editor uses a SharedPreferences file again"; fi
+          awk '/class MainFragment/{m=1} m && /loadPreferences\(R\.xml\.bookmark_settings, rootKey\);/{l=1} m && l && /captantan\.ConnectionOptions\.addTo\(this\);/{ok=1; exit} END{exit !ok}' "$P/presentation/BookmarkActivity.java" || fail "MainFragment no longer adds the RDP options entry after loadPreferences"
+          grep -qF 'deleteSharedPreferences("TEMP")' <(code "$P/application/GlobalApp.java") || fail "GlobalApp no longer deletes the old plaintext editor draft"
+          grep -qF 'password.setSaveEnabled(false);' <(code "$F/CredentialsDialog.java") || fail "the credentials dialog's password is in the saved instance state again"
+          grep -qF 'editText.setSaveEnabled(false);' <(code "$F/BookmarkEditor.java") || fail "the editor's password fields are in the saved instance state again"
+          if grep -qF 'setSingleLine(' <(code "$F/BookmarkEditor.java"); then fail "BookmarkEditor calls setSingleLine on a password field, which unmasks it"; fi
+          grep -qaF 'Lcom/freerdp/freerdpcore/captantan/CredentialsDialog$Typed;' "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks captantan/CredentialsDialog\$Typed"
+          # The AVC420 mode's mask:0x7fc filters capability sets 10 to 10.7 by their place in
+          # upstream's list, which holds only without AV1 and AV2 (rdpgfx_is_capability_filtered).
+          caps=$(awk '/static BOOL rdpgfx_is_capability_filtered/{f=1} f && /capList\[\] = \{/{c=1; next} c && /\};/{exit} c' ../../../channels/rdpgfx/client/rdpgfx_main.c | tr -d ' \t,' | grep -v '^$' | tr '\n' ' ')
+          [ "$caps" = "#ifdefined(WITH_GFX_AV1) RDPGFX_CAPVERSION_FRDP_1 #endif #ifdefined(WITH_GFX_AV2) RDPGFX_CAPVERSION_FRDP_2 #endif RDPGFX_CAPVERSION_8 RDPGFX_CAPVERSION_81 RDPGFX_CAPVERSION_10 RDPGFX_CAPVERSION_101 RDPGFX_CAPVERSION_102 RDPGFX_CAPVERSION_103 RDPGFX_CAPVERSION_104 RDPGFX_CAPVERSION_105 RDPGFX_CAPVERSION_106 RDPGFX_CAPVERSION_106_ERR RDPGFX_CAPVERSION_107 #ifdefined(WITH_GFX_AZURE) RDPGFX_CAPVERSION_111 RDPGFX_CAPVERSION_112 RDPGFX_CAPVERSION_113 RDPGFX_CAPVERSION_115 #endif " ] || fail "upstream's GFX capability filter list changed: check the AVC420 mode's mask in captantan/GraphicsMode ($caps)"
+          grep -qE '^option\(WITH_GFX_AV1 .* OFF\)$' ../../../cmake/ConfigOptions.cmake && grep -qE '^option\(WITH_GFX_AV2 .* OFF\)$' ../../../cmake/ConfigOptions.cmake || fail "WITH_GFX_AV1 or WITH_GFX_AV2 is no longer off by default: the AVC420 mode's mask would filter the wrong sets"
+          if grep -qE 'WITH_GFX_AV[12]=ON' release.properties; then fail "the build turns AV1 or AV2 on: the AVC420 mode's mask would filter the wrong sets"; fi
+          echo "upstream 3.35.1: editor dialog and options on BookmarkEditStore, no editor preferences file, password fields out of the saved state, AVC420 mask matches the capability list"
 
           echo "== preview badging"
           "$AAPT" dump badging "$PRE" > "$RUNNER_TEMP/preview-badging.txt"
