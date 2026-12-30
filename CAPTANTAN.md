@@ -4005,7 +4005,7 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   run), `GlobalApp.java` and `libfreerdp/codec/h264.c` merged by themselves.
 - **Proof, on the merge commit:** the files that differ from `3.35.1` are the same 230 that differed
   from `3.35.0`, the fork's added and removed lines in each of them are the same, and the
-  `captantan fork` marks are the same 389.
+  fork's marks are the same 389.
 - **The bookmark editor's draft is in memory now** (upstream #14695). Upstream's editor kept the
   bookmark being edited, passwords included, in a preferences file "TEMP" until the next edit. It is
   now `domain/BookmarkEditStore`, a `PreferenceDataStore` owned by `BookmarkViewModel`; Save reads a
