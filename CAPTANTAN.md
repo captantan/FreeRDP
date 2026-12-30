@@ -4099,6 +4099,14 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
 - **Security advisories:** the release names `GHSA-j42h-58pj-5pfj`, which was still unpublished on
   2026-12-29 (the API answers 404); of the 100 newest published ones, none has a patched version
   newer than `3.34.0`.
+- **Device run** (2026-12-29, the phone, the compile check's test build of `3da3b6eaa` from run
+  52660786624, SHA-256 `d50f0418…cb041c` before and after installing it over the 3.34.2 test build; the
+  table is in PR #53): a new connection's user name and password, set in the Credentials dialog, saved
+  and reopened, are there; a changed RDP option makes Back ask to save; Advanced → Gateway shows the
+  password masked; after the editor is rotated (or the phone folded and unfolded), "Credentials" opens
+  the fork's dialog and the password stays masked; one connection shows the picture: all pass. Not
+  run: the AVC420 mode showing H.264, the decoder in the statistics, sound, resize and rotate in a
+  session, and the tablet. No unit test was run (the compile check runs none).
 
 ## Package and version scheme
 
