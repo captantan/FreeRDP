@@ -3026,18 +3026,18 @@ update_calculate_window_icon_order(WINPR_ATTR_UNUSED const WINDOW_ORDER_INFO* or
 	if (iconInfo->cbBitsColor > 1ul * UINT16_MAX - orderSize)
 		return FALSE;
 
-	orderSize += iconInfo->cbBitsColor;
+	orderSize += (UINT16)iconInfo->cbBitsColor;
 
 	if (iconInfo->cbBitsMask > 1ul * UINT16_MAX - orderSize)
 		return FALSE;
 
-	orderSize += iconInfo->cbBitsMask;
+	orderSize += (UINT16)iconInfo->cbBitsMask;
 
 	if (iconInfo->bpp <= 8)
 	{
 		if (iconInfo->cbColorTable > 1ul * UINT16_MAX - orderSize)
 			return FALSE;
-		orderSize += iconInfo->cbColorTable;
+		orderSize += (UINT16)iconInfo->cbColorTable;
 
 		if (2 > UINT16_MAX - orderSize)
 			return FALSE;
@@ -3436,7 +3436,7 @@ update_calculate_monitored_desktop(const WINDOW_ORDER_INFO* orderInfo,
 
 	if (orderInfo->fieldFlags & WINDOW_ORDER_FIELD_DESKTOP_ZORDER)
 	{
-		orderSize += 1 + (4 * monitoredDesktop->numWindowIds);
+		orderSize += WINPR_ASSERTING_INT_CAST(UINT16, 1 + (4 * monitoredDesktop->numWindowIds));
 	}
 
 	return orderSize;
@@ -3686,11 +3686,6 @@ void update_free(rdpUpdate* update)
 	if (update != nullptr)
 	{
 		rdp_update_internal* up = update_cast(update);
-		rdp_altsec_update_internal* altsec = altsec_update_cast(update->altsec);
-		OFFSCREEN_DELETE_LIST* deleteList = &(altsec->create_offscreen_bitmap.deleteList);
-
-		if (deleteList)
-			free(deleteList->indices);
 
 		free(update->pointer);
 
@@ -3706,7 +3701,14 @@ void update_free(rdpUpdate* update)
 		}
 
 		free(update->secondary);
-		free(altsec);
+
+		if (update->altsec)
+		{
+			rdp_altsec_update_internal* altsec = altsec_update_cast(update->altsec);
+
+			free(altsec->create_offscreen_bitmap.deleteList.indices);
+			free(altsec);
+		}
 
 		if (update->window)
 			free(update->window);

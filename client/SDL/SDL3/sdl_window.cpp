@@ -24,6 +24,7 @@
 #include "sdl_window.hpp"
 #include "sdl_utils.hpp"
 #include "sdl_overlay.hpp"
+#include "sdl_probe_events.hpp"
 
 #include <freerdp/utils/string.h>
 
@@ -1010,21 +1011,41 @@ rdpMonitor SdlWindow::query(SDL_DisplayID id, bool forceAsPrimary)
 	if (sdl::utils::isWaylandDriver() || sdl::utils::isX11Driver() || sdl::utils::isWindowsDriver())
 		return queryDisplay(id, forceAsPrimary);
 
+	const auto start = SDL_GetTicks();
 	std::unique_ptr<SDL_Window, void (*)(SDL_Window*)> window(createDummy(id), SDL_DestroyWindow);
 	if (!window)
+	{
+		SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "display %" PRIu32 ": no window to measure it: %s", id,
+		            SDL_GetError());
 		return {};
+	}
 
 	std::unique_ptr<SDL_Renderer, void (*)(SDL_Renderer*)> renderer(
 	    SDL_CreateRenderer(window.get(), nullptr), SDL_DestroyRenderer);
 
+	const auto created = SDL_GetTicks();
 	if (!SDL_SyncWindow(window.get()))
-		return {};
+	{
+		/* SDL gives up on a window operation still pending (the fullscreen transition, slow on
+		 * a busy macOS): the window's size is not final, so measure the display itself, as on
+		 * Wayland and X11. */
+		SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO,
+		            "display %" PRIu32
+		            ": the window to measure it did not settle (created in %" PRIu64
+		            " ms, waited %" PRIu64 " ms), measuring the display",
+		            id, created - start, SDL_GetTicks() - created);
+		sdl::probe::flushEvents();
+		return queryDisplay(id, forceAsPrimary);
+	}
 
-	SDL_Event event{};
-	while (SDL_PollEvent(&event))
-		;
+	sdl::probe::flushEvents();
 
-	return query(window.get(), id, forceAsPrimary);
+	const auto monitor = query(window.get(), id, forceAsPrimary);
+	SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO,
+	             "display %" PRIu32 ": measured %" PRId32 "x%" PRId32 " by a window in %" PRIu64
+	             " ms (created in %" PRIu64 " ms)",
+	             id, monitor.width, monitor.height, SDL_GetTicks() - start, created - start);
+	return monitor;
 }
 
 SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
@@ -1039,9 +1060,7 @@ SDL_Rect SdlWindow::rect(SDL_DisplayID id, bool forceAsPrimary)
 	if (!SDL_SyncWindow(window.get()))
 		return {};
 
-	SDL_Event event{};
-	while (SDL_PollEvent(&event))
-		;
+	sdl::probe::flushEvents();
 
 	return rect(window.get(), forceAsPrimary);
 }

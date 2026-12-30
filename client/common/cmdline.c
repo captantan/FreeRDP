@@ -4644,7 +4644,11 @@ static BOOL parse_gateway_host_option(rdpSettings* settings, const char* host)
 		if (!freerdp_settings_set_uint32(settings, FreeRDP_GatewayPort, (UINT32)port))
 			return FALSE;
 	}
-	if (!freerdp_settings_set_bool(settings, FreeRDP_GatewayUseSameCredentials, TRUE))
+	/* Gateway credentials may precede the host and must stay separate from the RDP ones. */
+	const BOOL sameCredentials = !freerdp_settings_get_string(settings, FreeRDP_GatewayUsername) &&
+	                             !freerdp_settings_get_string(settings, FreeRDP_GatewayDomain) &&
+	                             !freerdp_settings_get_string(settings, FreeRDP_GatewayPassword);
+	if (!freerdp_settings_set_bool(settings, FreeRDP_GatewayUseSameCredentials, sameCredentials))
 		return FALSE;
 	if (!freerdp_set_gateway_usage_method(settings, TSC_PROXY_MODE_DIRECT))
 		return FALSE;
@@ -6660,7 +6664,11 @@ int freerdp_client_settings_parse_command_line_arguments_with_flags(
 				return -1;
 			if (!value_to_uint(val, &result, 0, INT_MAX))
 				return -1;
+#if defined(_WIN32)
+			fp = _fdopen((int)result, "r");
+#else
 			fp = fdopen((int)result, "r");
+#endif
 			success = args_from_fp(fp, &aargc, &aargv, file, oargv[0]);
 		}
 		else if (strncmp(file, "env:", 4) == 0)

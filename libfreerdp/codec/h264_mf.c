@@ -1983,8 +1983,17 @@ WINPR_ATTR_NODISCARD
 static BOOL mf_init(H264_CONTEXT* h264)
 {
 	HRESULT hr;
+	/* no decoder for this stream here: not an error, the next subsystem decodes */
+	BOOL declined = FALSE;
 
 	WINPR_ASSERT(h264);
+
+	/* the output types are 4:2:0 only (IYUV, NV12): leave HEVC 4:4:4 to the next subsystem */
+	if (h264->hevc444)
+	{
+		WLog_Print(h264->log, WLOG_DEBUG, "MediaFoundation has no HEVC 4:4:4, not used");
+		return FALSE;
+	}
 
 	H264_CONTEXT_MF* sys = (H264_CONTEXT_MF*)calloc(1, sizeof(H264_CONTEXT_MF));
 
@@ -1993,8 +2002,9 @@ static BOOL mf_init(H264_CONTEXT* h264)
 
 	h264->pSystemData = (void*)sys;
 	/* http://decklink-sdk-delphi.googlecode.com/svn/trunk/Blackmagic%20DeckLink%20SDK%209.7/Win/Samples/Streaming/StreamingPreview/DecoderMF.cpp
-	 */
-	sys->mfplat = LoadLibraryA("mfplat.dll");
+	 * Windows' own mfplat.dll only: the DLL search order would take one beside the program first
+	 * (a portable client unpacked in Downloads) */
+	sys->mfplat = LoadLibraryExA("mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 
 	if (!sys->mfplat)
 		goto error;
@@ -2048,7 +2058,10 @@ static BOOL mf_init(H264_CONTEXT* h264)
 		{
 			hr = mf_decoder_create_hevc(h264, sys);
 			if (FAILED(hr))
+			{
+				declined = (hr == MF_E_TOPO_CODEC_NOT_FOUND);
 				goto error;
+			}
 		}
 		else
 		{
@@ -2188,7 +2201,11 @@ static BOOL mf_init(H264_CONTEXT* h264)
 	h264->hwAccel = FALSE; /* not supported */
 	return TRUE;
 error:
-	WLog_Print(h264->log, WLOG_ERROR, "mf_init failure");
+	if (declined)
+		WLog_Print(h264->log, WLOG_INFO,
+		           "MediaFoundation not used for this stream, the next decoder takes over");
+	else
+		WLog_Print(h264->log, WLOG_ERROR, "mf_init failure");
 	mf_uninit(h264);
 	return FALSE;
 }
