@@ -1476,6 +1476,13 @@ hidden and overwritten at connect.
   button stays visible above the scrim; tapping it cancelled the dialog, dropping what was typed, and did
   not save, so the next Save stored the bookmark without the edit. Now the dialog ends only with OK,
   Cancel or Back.
+- **Hooked when a screen's view is made** (fixed with 3.35.1; before, on its creation). The system
+  restores the editor's screens after a rotation or a resize (the activity has no `configChanges`) and
+  creates them inside the activity's `super.onCreate`, before `BookmarkEditor.install` registers its
+  callbacks (androidx.fragment 1.5.4, `FragmentActivity.onCreate` → `dispatchCreate`), and a screen on
+  the back stack is not created again when Back returns to it. So after a rotation the passwords were
+  in clear and "Credentials" opened upstream's screen. The view is made every time a screen is shown,
+  after `install` and before a dialog of it is built.
 - **Save never discards.** On a bookmark without a label, host or port, upstream's Save asked "Cancel
   without saving?", and its main button, "Cancel", closed the editor and dropped every change. Save now
   says what is missing and leaves the editor open. Back keeps upstream's question.
@@ -4039,7 +4046,12 @@ do"), so the owner chose this scope, with a third pen mode, "always as a pen", b
   replaces upstream's; it now does the same except `setSingleLine(true)`: called after the password
   input type, that puts a single-line transformation in place of the password one, so upstream's
   gateway password would show in clear (upstream's credentials screen too, which the fork does not
-  reach). The fork's layout has `maxLines="1"`. Still in the saved state, as in upstream:
+  reach). The fork's layout has `maxLines="1"`. Found in the review of this merge: the fork's hooks
+  (`maskPasswords`, `CredentialsDialog.hook`) ran when a screen was created, which a screen the
+  system restores after a rotation or a resize never is after `install` (see "Bookmark editor:
+  masked passwords"): there the password fields had upstream's listener, `setSingleLine` and all,
+  and "Credentials" opened upstream's screen. Before 3.35.1 they had no listener, so the password
+  showed in clear too: a fault of the earlier package, fixed now by hooking when the view is made. Still in the saved state, as in upstream:
   `EditTextPreferenceDialogFragmentCompat` keeps the value the dialog opened with (the stored gateway
   password, not what is typed) in its own state. Not changed.
 - **Upstream's editor after a process restart** shows the screens' values as they were before the

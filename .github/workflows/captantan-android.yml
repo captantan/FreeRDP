@@ -714,6 +714,10 @@ jobs:
           grep -qF 'password.setSaveEnabled(false);' <(code "$F/CredentialsDialog.java") || fail "the credentials dialog's password is in the saved instance state again"
           grep -qF 'editText.setSaveEnabled(false);' <(code "$F/BookmarkEditor.java") || fail "the editor's password fields are in the saved instance state again"
           if grep -qF 'setSingleLine(' <(code "$F/BookmarkEditor.java"); then fail "BookmarkEditor calls setSingleLine on a password field, which unmasks it"; fi
+          # Restored editor screens (rotation, resize) are created inside the activity's
+          # super.onCreate, before BookmarkEditor.install: its hooks must come with the view.
+          grep -qF 'public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,' <(code "$F/BookmarkEditor.java") || fail "BookmarkEditor no longer hooks the editor's screens when their view is made (restored screens would miss the masked passwords and the credentials dialog)"
+          if grep -qF 'onFragmentCreated(' <(code "$F/BookmarkEditor.java"); then fail "BookmarkEditor hooks the editor's screens on creation again, which misses the screens the system restores"; fi
           grep -qaF 'Lcom/freerdp/freerdpcore/captantan/CredentialsDialog$Typed;' "$RUNNER_TEMP/classes.dex.all" || fail "the APK lacks captantan/CredentialsDialog\$Typed"
           # The AVC420 mode's mask:0x7fc filters capability sets 10 to 10.7 by their place in
           # upstream's list, which holds only without AV1 and AV2 (rdpgfx_is_capability_filtered).

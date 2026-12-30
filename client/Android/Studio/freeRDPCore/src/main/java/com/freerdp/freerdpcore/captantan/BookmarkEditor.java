@@ -134,11 +134,19 @@ public final class BookmarkEditor
 
 	private static final class Callbacks extends FragmentManager.FragmentLifecycleCallbacks
 	{
+		/*
+		 * When the view is made, not when the fragment is created: the system restores the
+		 * editor's fragments (after a rotation, a resize or a process restart) and creates them
+		 * inside the activity's super.onCreate, before install() registers this
+		 * (FragmentActivity.onCreate -> dispatchCreate, androidx.fragment 1.5.4), and a screen on
+		 * the back stack is not created again when Back returns to it. Its view is made every time
+		 * it is shown, after install() and before a dialog of it is built. The screen is inflated in
+		 * Fragment.onCreate, so it is there; the hooks can be applied more than once.
+		 */
 		@Override
-		public void onFragmentCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
-		                              @Nullable Bundle savedInstanceState)
+		public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
+		                                  @NonNull View v, @Nullable Bundle savedInstanceState)
 		{
-			// Runs after Fragment.onCreate, where PreferenceFragmentCompat inflates its screen.
 			if (f instanceof PreferenceFragmentCompat)
 			{
 				maskPasswords((PreferenceFragmentCompat)f);
